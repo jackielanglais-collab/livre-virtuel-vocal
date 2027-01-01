@@ -58,6 +58,7 @@ export interface VoiceControllerOptions {
   lang?: string;
   maxNetworkRetries?: number;
   retryDelaysMs?: readonly number[];
+  wakeWord?: string;
   onCommand: (command: VoiceCommand) => void;
   onStateChange?: (status: MicStatus, message: string) => void;
   onTranscript?: (transcript: string, recognized: VoiceCommand | null) => void;
@@ -82,6 +83,9 @@ export class VoiceController {
   private preservedEndMessage = false;
   private networkRetries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private wakeWord?: string;
+  private readonly activePauseSources = new Set<string>();
+  private pttActive = false;
 
   constructor(options: VoiceControllerOptions) {
     this.onCommand = options.onCommand;
@@ -90,6 +94,7 @@ export class VoiceController {
     this.onToast = options.onToast;
     this.maxNetworkRetries = options.maxNetworkRetries ?? 2;
     this.retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+    this.wakeWord = options.wakeWord;
 
     const factory = options.factory ?? createBrowserSpeechRecognition;
     this.recognition = factory();
@@ -97,7 +102,7 @@ export class VoiceController {
     if (!this.recognition) {
       this.status = 'unsupported';
       this.lastMessage =
-        'Votre navigateur ne supporte pas la reconnaissance vocale (essayez Chrome ou Edge).';
+        'Web Speech API indisponible (essayez Chrome/Edge ou le moteur local hors-ligne dans Réglages).';
       this.onStateChange?.(this.status, this.lastMessage);
       return;
     }
@@ -114,9 +119,10 @@ export class VoiceController {
       this.networkRetries = 0;
       this.waitingRetry = false;
       this.preservedEndMessage = false;
+      const suffix = this.wakeWord ? ` (mot-clé : « ${this.wakeWord} »)` : '';
       this.setState(
         'listening',
-        'Écoute active… Dites « Lecture », « Pause », « Stop », « Suivante » ou « Précédente ».',
+        `Écoute active${suffix}… Dites « Lecture », « Pause », « Page suivante » ou « Page 3 ».`,
       );
     };
 
@@ -192,7 +198,10 @@ export class VoiceController {
         return;
       }
 
-      const command = parseVoiceCommand(transcript);
+      const command = parseVoiceCommand(
+        transcript,
+        this.wakeWord ? { wakeWord: this.wakeWord } : undefined,
+      );
       this.onTranscript?.(transcript, command);
       if (command) {
         this.onCommand(command);
@@ -200,6 +209,11 @@ export class VoiceController {
     };
 
     this.onStateChange?.(this.status, this.lastMessage);
+  }
+
+  setWakeWord(wakeWord: string | undefined): void {
+    const trimmed = wakeWord?.trim();
+    this.wakeWord = trimmed && trimmed.length > 0 ? trimmed : undefined;
   }
 
   getStatus(): MicStatus {
@@ -226,12 +240,25 @@ export class VoiceController {
     }
   }
 
+  beginPushToTalk(): void {
+    if (this.pttActive || this.status === 'unsupported') return;
+    this.pttActive = true;
+    this.start();
+  }
+
+  endPushToTalk(): void {
+    if (!this.pttActive) return;
+    this.pttActive = false;
+    this.stop();
+  }
+
   start(): void {
     if (!this.recognition || this.status === 'unsupported') {
       return;
     }
 
     this.clearRetryTimer();
+    this.activePauseSources.clear();
     this.waitingRetry = false;
     this.networkRetries = 0;
     this.preservedEndMessage = false;
@@ -255,6 +282,7 @@ export class VoiceController {
     }
 
     this.clearRetryTimer();
+    this.activePauseSources.clear();
     this.waitingRetry = false;
     this.shouldListen = false;
     this.preservedEndMessage = true;
@@ -269,6 +297,18 @@ export class VoiceController {
   }
 
   pauseForVideo(): void {
+    this.pauseForAudioSource('video', 'Micro en pause pendant la lecture vidéo sonore.');
+  }
+
+  resumeAfterVideo(): void {
+    this.resumeAfterAudioSource('video');
+  }
+
+  pauseForAudioSource(
+    sourceId: string,
+    message = 'Micro en pause pendant la lecture audio.',
+  ): void {
+    this.activePauseSources.add(sourceId);
     if (!this.recognition || !this.shouldListen) {
       return;
     }
@@ -279,7 +319,7 @@ export class VoiceController {
     this.clearRetryTimer();
     this.waitingRetry = false;
     this.preservedEndMessage = true;
-    this.setState('paused-for-video', 'Micro en pause pendant la lecture vidéo sonore.');
+    this.setState('paused-for-video', message);
 
     try {
       this.recognition.stop();
@@ -288,7 +328,11 @@ export class VoiceController {
     }
   }
 
-  resumeAfterVideo(): void {
+  resumeAfterAudioSource(sourceId: string): void {
+    this.activePauseSources.delete(sourceId);
+    if (this.activePauseSources.size > 0) {
+      return;
+    }
     if (!this.recognition || !this.shouldListen || this.status !== 'paused-for-video') {
       return;
     }
@@ -308,6 +352,7 @@ export class VoiceController {
 
   destroy(): void {
     this.clearRetryTimer();
+    this.activePauseSources.clear();
     this.waitingRetry = false;
     this.shouldListen = false;
     this.preservedEndMessage = true;
@@ -364,6 +409,7 @@ export class VoiceController {
 
   private failPermanently(feedbackMessage: string, toastMessage: string): void {
     this.clearRetryTimer();
+    this.activePauseSources.clear();
     this.waitingRetry = false;
     this.shouldListen = false;
     this.preservedEndMessage = true;

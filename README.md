@@ -8,14 +8,14 @@ Ce projet transforme un prototype initial de visionneuse média à commande voca
 
 ## État actuel du dépôt
 
-**Phase 0 (`v0.1`) — Socle technique & correctifs critiques : terminée.**
+**Version `2.0.0` — Phases 0, 1, 2 et 3 terminées.**
 
-Le dépôt contient :
+Fonctionnalités disponibles :
 
-- **Le socle applicatif modulaire** dans [`src/`](src/) (`types/`, `state/`, `media/`, `voice/`, `ui/`, `styles/`) construit avec **Vite**, **TypeScript strict**, **Tailwind CSS v4 compilé localement** (zéro CDN, zéro Google Fonts externe), **ESLint**, **Prettier** et **Vitest**.
-- **Les 8 familles de bugs/défauts** de l'[audit v0](docs/audit-v0.md) corrigées et couvertes par des tests unitaires dans [`tests/unit/`](tests/unit/).
-- **Le socle documentaire complet** dans [`docs/`](docs/) (architecture, spécifications fonctionnelles, feuille de route et audit du prototype).
-- **Le prototype initial (v0)** archivé à l'identique dans [`prototype/visionneuse_m_dia_vocale.html`](prototype/visionneuse_m_dia_vocale.html).
+- **Livre virtuel feuilletable (Phase 1 / `v1.0`)** : vues simple page et double page (`spread`) avec reliure centrale et animations 3D (`prefers-reduced-motion`), clic bords, swipe tactile, bande de vignettes (filmstrip) filtrable par marque-pages et réorganisable (drag-and-drop + clavier), saut direct `Page X / N`, zoom/pan photo, contrôles vidéo complets (barre de progression, temps, volume/muet), drag-and-drop global, import de dossier (`webkitdirectory`), album démo 5 pages intégré, 4 thèmes (`Sombre cinéma`, `Papier / Sépia`, `Clair`, `Adaptatif`), raccourcis clavier complets, commandes vocales `fr-FR` enrichies (chiffres & nombres en toutes lettres, mot-clé d'éveil, Push-to-Talk) et persistance `IndexedDB` avec reprise automatique.
+- **Bibliothèque multi-albums & édition (Phase 2 / `v1.5`)** : gestion CRUD de plusieurs albums avec recherche, chapitres & sommaire, éditeur de page (titre, légende, chapitre, date, lieu, durée, rotation `±90°`, couverture), export/import d'archive autonome `.zip` (sécurisé anti-path-traversal), bruitage de page tournée (Web Audio) et musique de fond avec _ducking_ automatique.
+- **Narration, voix locale hors-ligne, PDF/EXIF, vidéo & PWA (Phase 3 / `v2.0`)** : synthèse vocale française (TTS), notes vocales personnelles par page (`MediaRecorder`), reconnaissance vocale **100 % locale hors-ligne** (pipeline VAD + énergies multi-bandes + DTW Sakoe-Chiba avec enrôlement), import PDF (`pdfjs-dist` dynamique + worker local precaché), extraction EXIF (`exifr`) avec regroupement chronologique, export vidéo `.webm` local, mode kiosque/tablette et PWA installable (`vite-plugin-pwa`).
+- **Archive v0** : prototype initial conservé à l'identique dans [`prototype/visionneuse_m_dia_vocale.html`](prototype/visionneuse_m_dia_vocale.html).
 
 ---
 
@@ -24,13 +24,14 @@ Le dépôt contient :
 Prérequis : **Node.js 22+** et **npm**.
 
 ```bash
-npm install           # Installer les dépendances de développement
+npm install           # Installer les dépendances
 npm run dev           # Lancer le serveur de développement local (Vite)
 npm run typecheck     # Vérifier les types TypeScript (mode strict)
 npm run lint          # Exécuter ESLint (incluant les règles anti-XSS)
 npm run format:check  # Vérifier le formatage Prettier
-npm test              # Lancer les tests unitaires Vitest
-npm run build         # Compiler et générer le bundle hors-ligne dans dist/
+npm test              # Lancer les tests unitaires Vitest (14 suites, 49 tests)
+npm run build         # Compiler et générer la PWA hors-ligne dans dist/
+npm run test:e2e      # Lancer le test E2E Playwright sur Chrome
 ```
 
 ---
@@ -41,19 +42,13 @@ npm run build         # Compiler et générer le bundle hors-ligne dans dist/
 | :------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [docs/architecture.md](docs/architecture.md)       | Principes directeurs, stack cible, arborescence, diagramme d'architecture, modèles TypeScript, gestion mémoire/médias, moteur vocal, sécurité et compatibilité navigateurs.                      |
 | [docs/fonctionnalites.md](docs/fonctionnalites.md) | Bilan v0, import et gestion de l'album, feuilletage simple/double page, lecture mixte photo/vidéo, commandes vocales (`fr-FR`), thèmes, raccourcis clavier, accessibilité et persistance locale. |
-| [docs/evolutions.md](docs/evolutions.md)           | Feuille de route détaillée (Phases 0 à 3 : socle, MVP feuilletable, multi-albums/édition, narration/voix locale WASM/PWA), jalons et critères de validation.                                     |
-| [docs/audit-v0.md](docs/audit-v0.md)               | Audit technique complet du prototype v0 (`prototype/visionneuse_m_dia_vocale.html`) avec références de lignes exactes et checklist de correction cochée pour la Phase 0.                         |
-
----
-
-## Prochaine étape
-
-**Phase 1 (`v1.0`) — MVP Album Photo/Vidéo Feuilletable** : moteur de feuilletage simple/double page avec swipe tactile, bande de vignettes (filmstrip), commandes vocales de pagination (`page N`, `début`, `fin`, plein écran, muet/son), Drag & Drop / import de dossier, contrôles vidéo avancés et persistance locale `IndexedDB` (voir [docs/evolutions.md](docs/evolutions.md)).
+| [docs/evolutions.md](docs/evolutions.md)           | Feuille de route détaillée (Phases 0 à 3 : toutes terminées) et note d'architecture sur le moteur vocal local hors-ligne.                                                                        |
+| [docs/audit-v0.md](docs/audit-v0.md)               | Audit technique complet du prototype v0 (`prototype/visionneuse_m_dia_vocale.html`) avec références de lignes exactes et checklist de correction cochée.                                         |
 
 ---
 
 ## Confidentialité & exécution locale
 
-- Tous les médias sélectionnés restent **exclusivement sur l'appareil de l'utilisateur** (aucun envoi vers un serveur applicatif).
-- La reconnaissance vocale basée sur la Web Speech API (`Chrome`/`Edge`) requiert un contexte sécurisé (`https://` ou `http://localhost`) et transite par le service vocal du navigateur ; les navigateurs non compatibles (ex. Firefox) disposent d'un fonctionnement complet au clavier, à la souris et au tactile.
-- Une évolution vers une reconnaissance vocale **100 % locale en WebAssembly** est prévue en Phase 3 (voir [docs/evolutions.md](docs/evolutions.md)).
+- Tous les albums, photos, vidéos, notes vocales, gabarits vocaux et réglages restent **exclusivement sur l'appareil de l'utilisateur** (zéro serveur applicatif, zéro CDN, zéro Google Fonts externe).
+- La Web Speech API (`Chrome`/`Edge`) requiert un contexte sécurisé (`https://` ou `http://localhost`) et transite par le service vocal du navigateur.
+- Le **moteur vocal local hors-ligne** (sélectionnable dans _Réglages → Commande vocale_) fonctionne sans aucun serveur sur Firefox, Safari, Chrome et Edge via enrôlement de gabarits vocaux locaux (`VAD` + `DTW`).
