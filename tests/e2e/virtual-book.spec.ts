@@ -109,4 +109,53 @@ test.describe('Livre Virtuel Vocal v2.0 (E2E)', () => {
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('export vidéo WebM : téléchargement et modale d’aperçu persistante', async ({ page }) => {
+    test.setTimeout(45_000);
+
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(String(err));
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /Ouvrir l’album démo/i }).click();
+    await expect(page.locator('#pageTotalLabel')).toHaveText('/ 5');
+
+    await page.locator('#libraryBtn').click();
+    const drawerDialog = page.getByRole('dialog');
+    const downloadPromise = page.waitForEvent('download', { timeout: 25_000 });
+    await drawerDialog.getByRole('button', { name: /Exporter vidéo/i }).click();
+
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.webm$/);
+
+    const modal = page.getByRole('dialog', { name: /Export vidéo WebM prêt/i });
+    await expect(modal).toBeVisible({ timeout: 25_000 });
+
+    const video = modal.locator('video');
+    await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute('controls', '');
+    const videoSrc = await video.getAttribute('src');
+    expect(videoSrc).toMatch(/^blob:/);
+
+    const downloadLink = modal.locator('a[download$=".webm"]');
+    await expect(downloadLink).toBeVisible();
+    const downloadHref = await downloadLink.getAttribute('href');
+    expect(downloadHref).toMatch(/^blob:/);
+
+    await expect(modal.getByText(/\d+([.,]\d+)?\s*(o|Ko|Mo|Go)/)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#videoExportBackdrop')).toBeHidden();
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

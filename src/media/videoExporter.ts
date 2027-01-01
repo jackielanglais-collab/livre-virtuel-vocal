@@ -98,7 +98,7 @@ export async function exportAlbumToVideo(album: Album, options: VideoExportOptio
 
   const stopPromise = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType || 'video/webm' }));
+      resolve(new Blob(chunks, { type: mimeType || recorder.mimeType || 'video/webm' }));
     };
     recorder.onerror = () => reject(new Error('Erreur lors de l’encodage vidéo.'));
   });
