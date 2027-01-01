@@ -23,11 +23,13 @@ Fonctionnalités disponibles :
 
 Prérequis : **Node.js 22+** et **npm**.
 
-### Lancement en un double-clic sous Windows
+### Lancement en un double-clic sous Windows (sans rien installer à l'avance)
 
-1. Installez **Node.js LTS** (qui inclut `npm`) depuis [nodejs.org/fr](https://nodejs.org/fr) (ou via `winget install OpenJS.NodeJS.LTS`).
-2. Extrayez l’archive `.zip` téléchargée depuis GitHub (_clic droit → Extraire tout…_).
-3. Double-cliquez sur **`Lancer-Livre-Virtuel.bat`** : le script installe automatiquement les dépendances au premier lancement, compile la PWA hors-ligne et ouvre l’application dans votre navigateur (Chrome ou Edge recommandés pour la commande vocale).
+1. Téléchargez **uniquement** le fichier **`Lancer-Livre-Virtuel.bat`** depuis GitHub (par exemple sur votre Bureau ou dans un dossier dédié).
+2. Double-cliquez dessus :
+   - installe automatiquement **Git** et **Node.js LTS** via `winget` s'ils sont absents ;
+   - clone automatiquement la branche `main` au premier lancement (une fenêtre GitHub s'ouvre une seule fois pour vous connecter, le dépôt étant privé), puis la met à jour à chaque lancement via `git pull --ff-only origin main` (avec repli hors-ligne si vous n'avez pas d'Internet) ;
+   - n'exécute `npm install` et `npm run build` qu'en cas de première installation ou de mise à jour, puis ouvre automatiquement l'application dans votre navigateur (Chrome ou Edge recommandés pour la commande vocale).
 
 ### Commandes manuelles
 
