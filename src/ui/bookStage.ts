@@ -47,6 +47,16 @@ interface MountedVideoEntry {
   volumeSlider: HTMLInputElement;
 }
 
+const PAGE_TURN_CLEANUP_MS = 740;
+
+interface BoxRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  usePx: boolean;
+}
+
 export class BookStage {
   private readonly container: HTMLElement;
   private readonly urlPool: ObjectUrlPool;
@@ -67,6 +77,14 @@ export class BookStage {
   private captionsVisible = true;
   private lastSpreadKey = '';
   private renderToken = 0;
+
+  // Transition 3D "page tournée"
+  private turnOverlay: HTMLElement | null = null;
+  private turnCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastKeepKeys = new Set<string>();
+  private transitionKeepKeys = new Set<string>();
+  private hasRenderedSpread = false;
+  private lastSpreadBlobKeys: string[] = [];
 
   private slideTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private mountedVideos: MountedVideoEntry[] = [];
@@ -220,10 +238,34 @@ export class BookStage {
   }
 
   destroy(): void {
+    this.clearTurnOverlay(false);
     this.cancelSlideTimer();
     this.teardownVideos();
     this.urlPool.revokeAll();
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  private clearTurnOverlay(syncPool = true): void {
+    if (this.turnCleanupTimer !== null) {
+      clearTimeout(this.turnCleanupTimer);
+      this.turnCleanupTimer = null;
+    }
+    if (this.turnOverlay) {
+      this.turnOverlay.remove();
+      this.turnOverlay = null;
+    }
+    this.transitionKeepKeys.clear();
+    if (syncPool && this.lastKeepKeys.size > 0) {
+      this.urlPool.syncKeys(this.lastKeepKeys);
+    }
   }
 
   private syncDisplay(turnDirection: 1 | -1 | null = null): void {
@@ -231,6 +273,10 @@ export class BookStage {
 
     if (!this.album || this.album.pages.length === 0) {
       this.lastSpreadKey = '';
+      this.clearTurnOverlay(false);
+      this.hasRenderedSpread = false;
+      this.lastSpreadBlobKeys = [];
+      this.lastKeepKeys.clear();
       this.teardownVideos();
       this.urlPool.revokeAll();
       this.leftZone.classList.add('hidden');
@@ -278,6 +324,9 @@ export class BookStage {
   }
 
   private renderWelcome(): void {
+    this.clearTurnOverlay(false);
+    this.hasRenderedSpread = false;
+    this.lastSpreadBlobKeys = [];
     clearChildren(this.spreadEl);
     this.spreadEl.className = 'book-spread w-full h-full flex items-center justify-center min-h-0';
 
@@ -344,13 +393,30 @@ export class BookStage {
     const album = this.album;
     if (!album) return;
 
+    const shouldAnimateTurn =
+      turnDirection !== null && this.hasRenderedSpread && !this.prefersReducedMotion();
+
+    // Capturer la spread sortante avant tout démontage
+    let oldSnapshots: HTMLElement[] = [];
+    let oldRects: BoxRect[] = [];
+    this.clearTurnOverlay(false);
+
+    if (shouldAnimateTurn) {
+      const oldArticles = Array.from(this.spreadEl.children).filter(
+        (node): node is HTMLElement => node instanceof HTMLElement && node.tagName === 'ARTICLE',
+      );
+      oldSnapshots = oldArticles.map((article) => this.createPageSnapshot(article));
+      oldRects = oldArticles.map((article) => this.measureRelativeRect(article));
+      this.transitionKeepKeys = new Set(this.lastSpreadBlobKeys);
+    }
+
     this.renderToken += 1;
     const token = this.renderToken;
 
     this.teardownVideos();
     this.activeVideoSlot = 0;
 
-    // Fenêtre glissante d'ObjectURL : [-1, +2] autour de la spread active
+    // Fenêtre glissante d'ObjectURL : [-1, +2] autour de la spread active (+ clés en transition)
     const firstIdx = indices[0] ?? 0;
     const lastIdx = indices[indices.length - 1] ?? firstIdx;
     const keepKeys = new Set<string>();
@@ -362,38 +428,67 @@ export class BookStage {
       const p = album.pages[i];
       if (p) keepKeys.add(p.asset.blobKey);
     }
-    this.urlPool.syncKeys(keepKeys);
+    this.lastKeepKeys = keepKeys;
+    this.urlPool.syncKeys(new Set([...keepKeys, ...this.transitionKeepKeys]));
 
     clearChildren(this.spreadEl);
-    this.spreadEl.classList.remove('book-flip-next', 'book-flip-prev');
-    if (turnDirection === 1) {
-      void this.spreadEl.offsetWidth;
-      this.spreadEl.classList.add('book-flip-next');
-    } else if (turnDirection === -1) {
-      void this.spreadEl.offsetWidth;
-      this.spreadEl.classList.add('book-flip-prev');
-    }
 
     const isDouble = indices.length === 2;
     this.spreadEl.className = isDouble
-      ? `book-spread w-full h-full grid grid-cols-2 items-stretch min-h-0 px-8 sm:px-12 py-2 sm:py-3 ${turnDirection === 1 ? 'book-flip-next' : turnDirection === -1 ? 'book-flip-prev' : ''}`
-      : `book-spread w-full h-full flex items-stretch justify-center min-h-0 px-8 sm:px-12 py-2 sm:py-3 ${turnDirection === 1 ? 'book-flip-next' : turnDirection === -1 ? 'book-flip-prev' : ''}`;
+      ? 'book-spread w-full h-full grid grid-cols-2 items-stretch min-h-0 px-8 sm:px-12 py-2 sm:py-3'
+      : 'book-spread w-full h-full flex items-stretch justify-center min-h-0 px-8 sm:px-12 py-2 sm:py-3';
 
     const spineEl = isDouble
       ? el('div', { className: 'book-spine pointer-events-none', attrs: { 'aria-hidden': 'true' } })
       : null;
 
+    const newArticles: HTMLElement[] = [];
+    const mediaListeners = new Map<number, (imgSrc: string, rotationDeg: number) => void>();
+
     indices.forEach((pageIndex, slotIndex) => {
       const page = album.pages[pageIndex];
       if (!page) return;
 
-      const pageFrame = this.buildPageFrame(page, pageIndex, isDouble, slotIndex, isCover, token);
+      const pageFrame = this.buildPageFrame(
+        page,
+        pageIndex,
+        isDouble,
+        slotIndex,
+        isCover,
+        token,
+        (imgSrc, rotationDeg) => {
+          mediaListeners.get(slotIndex)?.(imgSrc, rotationDeg);
+        },
+      );
+      newArticles.push(pageFrame);
       this.spreadEl.appendChild(pageFrame);
 
       if (isDouble && slotIndex === 0 && spineEl) {
         this.spreadEl.appendChild(spineEl);
       }
     });
+
+    this.hasRenderedSpread = true;
+    this.lastSpreadBlobKeys = indices
+      .map((i) => album.pages[i]?.asset.blobKey)
+      .filter((k): k is string => Boolean(k));
+
+    if (
+      shouldAnimateTurn &&
+      turnDirection !== null &&
+      oldSnapshots.length > 0 &&
+      newArticles.length > 0
+    ) {
+      const newRects = newArticles.map((article) => this.measureRelativeRect(article));
+      this.mountPageTurnOverlay(
+        turnDirection,
+        oldSnapshots,
+        oldRects,
+        newArticles,
+        newRects,
+        mediaListeners,
+      );
+    }
 
     // Préchargement asynchrone discret des voisins
     for (const neighborIdx of [firstIdx - 1, lastIdx + 1, lastIdx + 2]) {
@@ -407,6 +502,279 @@ export class BookStage {
     }
   }
 
+  private measureRelativeRect(element: HTMLElement): BoxRect {
+    const stageRect = this.container.getBoundingClientRect();
+    const elRect = element.getBoundingClientRect();
+    if (stageRect.width > 0 && elRect.width > 0) {
+      return {
+        left: elRect.left - stageRect.left,
+        top: elRect.top - stageRect.top,
+        width: elRect.width,
+        height: elRect.height,
+        usePx: true,
+      };
+    }
+    return { left: 0, top: 0, width: 0, height: 0, usePx: false };
+  }
+
+  private applyBoxRect(
+    node: HTMLElement,
+    rect: BoxRect,
+    fallback: 'single' | 'left' | 'right',
+  ): void {
+    if (rect.usePx) {
+      node.style.left = `${rect.left}px`;
+      node.style.top = `${rect.top}px`;
+      node.style.width = `${rect.width}px`;
+      node.style.height = `${rect.height}px`;
+      return;
+    }
+    node.style.top = '0.5rem';
+    node.style.bottom = '0.5rem';
+    if (fallback === 'left') {
+      node.style.left = '2rem';
+      node.style.width = 'calc(50% - 2rem)';
+    } else if (fallback === 'right') {
+      node.style.left = '50%';
+      node.style.width = 'calc(50% - 2rem)';
+    } else {
+      node.style.left = '2rem';
+      node.style.right = '2rem';
+    }
+  }
+
+  private createPageSnapshot(articleEl: HTMLElement): HTMLElement {
+    const snapshot = el('div', {
+      className: `${articleEl.className} page-turn-snapshot`,
+      attrs: { 'aria-hidden': 'true' },
+    });
+
+    const liveVideos = Array.from(articleEl.querySelectorAll('video'));
+    let videoIndex = 0;
+
+    for (const child of Array.from(articleEl.childNodes)) {
+      const cloned = child.cloneNode(true);
+      if (cloned instanceof HTMLElement) {
+        // Nettoyer les IDs dupliqués et empêcher le focus clavier
+        if (cloned.id) cloned.removeAttribute('id');
+        cloned.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+        cloned.querySelectorAll('button, input, a, select, textarea').forEach((node) => {
+          node.setAttribute('tabindex', '-1');
+        });
+        cloned.querySelectorAll('.video-controls-bar').forEach((bar) => bar.remove());
+
+        const clonedVideos = Array.from(cloned.querySelectorAll('video'));
+        for (const clonedVideo of clonedVideos) {
+          const liveVideo = liveVideos[videoIndex];
+          videoIndex += 1;
+          let replacement: HTMLElement;
+          if (liveVideo && liveVideo.readyState >= 2 && liveVideo.videoWidth > 0) {
+            const canvas = el('canvas', {
+              className: 'w-full h-full object-contain',
+            }) as HTMLCanvasElement;
+            canvas.width = liveVideo.videoWidth;
+            canvas.height = liveVideo.videoHeight;
+            canvas.style.transform = liveVideo.style.transform;
+            try {
+              const ctx = canvas.getContext('2d');
+              ctx?.drawImage(liveVideo, 0, 0, canvas.width, canvas.height);
+              replacement = canvas;
+            } catch {
+              replacement = el('div', {
+                className: 'w-full h-full bg-slate-950/90 flex items-center justify-center',
+              });
+            }
+          } else {
+            replacement = el('div', {
+              className: 'w-full h-full bg-slate-950/90 flex items-center justify-center',
+            });
+          }
+          clonedVideo.replaceWith(replacement);
+        }
+      }
+      snapshot.appendChild(cloned);
+    }
+
+    return snapshot;
+  }
+
+  private syncSnapshotImage(snapshot: HTMLElement, imgSrc: string, rotationDeg: number): void {
+    const existingImg = snapshot.querySelector('img');
+    if (existingImg) {
+      existingImg.src = imgSrc;
+      existingImg.style.transform = `rotate(${rotationDeg}deg)`;
+      return;
+    }
+    const mediaBox = snapshot.firstElementChild;
+    if (mediaBox instanceof HTMLElement) {
+      const loadingLabel = mediaBox.querySelector('span');
+      loadingLabel?.remove();
+      const img = el('img', {
+        className: 'max-w-full max-h-full w-full h-full object-contain select-none',
+        attrs: { src: imgSrc, alt: '', draggable: 'false' },
+      });
+      img.style.transform = `rotate(${rotationDeg}deg)`;
+      mediaBox.appendChild(img);
+    }
+  }
+
+  private mountPageTurnOverlay(
+    turnDirection: 1 | -1,
+    oldSnapshots: HTMLElement[],
+    oldRects: BoxRect[],
+    newArticles: HTMLElement[],
+    newRects: BoxRect[],
+    mediaListeners: Map<number, (imgSrc: string, rotationDeg: number) => void>,
+  ): void {
+    const overlay = el('div', {
+      className: 'page-turn-overlay',
+      attrs: { 'aria-hidden': 'true' },
+    });
+
+    const isDoubleToDouble = oldSnapshots.length === 2 && newArticles.length === 2;
+    let leaf: HTMLElement;
+
+    if (isDoubleToDouble && turnDirection === 1) {
+      const leftUnderlay = el('div', { className: 'page-turn-underlay' }, [
+        oldSnapshots[0],
+        el('div', { className: 'page-turn-shadow page-turn-shadow-landing-left inset-0' }),
+      ]);
+      this.applyBoxRect(leftUnderlay, newRects[0] ?? oldRects[0]!, 'left');
+      overlay.appendChild(leftUnderlay);
+
+      const revealShadow = el('div', {
+        className: 'page-turn-shadow page-turn-shadow-reveal-right',
+      });
+      this.applyBoxRect(revealShadow, newRects[1] ?? oldRects[1]!, 'right');
+      overlay.appendChild(revealShadow);
+
+      const backSnapshot = this.createPageSnapshot(newArticles[0]!);
+      mediaListeners.set(0, (src, rot) => this.syncSnapshotImage(backSnapshot, src, rot));
+
+      const frontFace = el('div', { className: 'page-turn-face page-turn-face-front' }, [
+        oldSnapshots[1],
+        el('div', { className: 'page-turn-sheen page-turn-sheen-front-next' }),
+      ]);
+      const backFace = el('div', { className: 'page-turn-face page-turn-face-back' }, [
+        backSnapshot,
+        el('div', { className: 'page-turn-sheen page-turn-sheen-back-next' }),
+      ]);
+      leaf = el('div', { className: 'page-turn-leaf page-turn-leaf-next' }, [frontFace, backFace]);
+      this.applyBoxRect(leaf, oldRects[1]!, 'right');
+      overlay.appendChild(leaf);
+    } else if (isDoubleToDouble && turnDirection === -1) {
+      const rightUnderlay = el('div', { className: 'page-turn-underlay' }, [
+        oldSnapshots[1],
+        el('div', { className: 'page-turn-shadow page-turn-shadow-landing-right inset-0' }),
+      ]);
+      this.applyBoxRect(rightUnderlay, newRects[1] ?? oldRects[1]!, 'right');
+      overlay.appendChild(rightUnderlay);
+
+      const revealShadow = el('div', {
+        className: 'page-turn-shadow page-turn-shadow-reveal-left',
+      });
+      this.applyBoxRect(revealShadow, newRects[0] ?? oldRects[0]!, 'left');
+      overlay.appendChild(revealShadow);
+
+      const backSnapshot = this.createPageSnapshot(newArticles[1]!);
+      mediaListeners.set(1, (src, rot) => this.syncSnapshotImage(backSnapshot, src, rot));
+
+      const frontFace = el('div', { className: 'page-turn-face page-turn-face-front' }, [
+        oldSnapshots[0],
+        el('div', { className: 'page-turn-sheen page-turn-sheen-front-prev' }),
+      ]);
+      const backFace = el('div', { className: 'page-turn-face page-turn-face-back' }, [
+        backSnapshot,
+        el('div', { className: 'page-turn-sheen page-turn-sheen-back-prev' }),
+      ]);
+      leaf = el('div', { className: 'page-turn-leaf page-turn-leaf-prev' }, [frontFace, backFace]);
+      this.applyBoxRect(leaf, oldRects[0]!, 'left');
+      overlay.appendChild(leaf);
+    } else if (turnDirection === 1) {
+      const outgoingSlot = oldSnapshots.length - 1;
+      const revealShadow = el('div', {
+        className: 'page-turn-shadow page-turn-shadow-reveal-single',
+      });
+      this.applyBoxRect(
+        revealShadow,
+        newRects[newRects.length - 1] ?? oldRects[outgoingSlot]!,
+        newArticles.length === 2 ? 'right' : 'single',
+      );
+      overlay.appendChild(revealShadow);
+
+      const frontFace = el('div', { className: 'page-turn-face page-turn-face-front' }, [
+        oldSnapshots[outgoingSlot],
+        el('div', { className: 'page-turn-sheen page-turn-sheen-front-next' }),
+      ]);
+      const backFace = el('div', { className: 'page-turn-face page-turn-face-back' }, [
+        el('div', { className: 'page-turn-paper-back' }),
+        el('div', { className: 'page-turn-sheen page-turn-sheen-back-next' }),
+      ]);
+      leaf = el('div', { className: 'page-turn-leaf page-turn-leaf-single-next' }, [
+        frontFace,
+        backFace,
+      ]);
+      this.applyBoxRect(
+        leaf,
+        oldRects[outgoingSlot]!,
+        oldSnapshots.length === 2 ? 'right' : 'single',
+      );
+      overlay.appendChild(leaf);
+    } else {
+      // Retour arrière (simple page ou bascule 1↔2) : la page précédente se rabat depuis la gauche
+      oldSnapshots.forEach((snap, idx) => {
+        const underlay = el('div', { className: 'page-turn-underlay' }, [
+          snap,
+          idx === oldSnapshots.length - 1
+            ? el('div', { className: 'page-turn-shadow page-turn-shadow-landing-single inset-0' })
+            : null,
+        ]);
+        const fallback = oldSnapshots.length === 2 ? (idx === 0 ? 'left' : 'right') : 'single';
+        this.applyBoxRect(underlay, oldRects[idx]!, fallback);
+        overlay.appendChild(underlay);
+      });
+
+      const incomingSlot = newArticles.length - 1;
+      const incomingSnapshot = this.createPageSnapshot(newArticles[incomingSlot]!);
+      mediaListeners.set(incomingSlot, (src, rot) =>
+        this.syncSnapshotImage(incomingSnapshot, src, rot),
+      );
+
+      const frontFace = el('div', { className: 'page-turn-face page-turn-face-front' }, [
+        incomingSnapshot,
+        el('div', { className: 'page-turn-sheen page-turn-sheen-front-prev' }),
+      ]);
+      const backFace = el('div', { className: 'page-turn-face page-turn-face-back' }, [
+        el('div', { className: 'page-turn-paper-back' }),
+        el('div', { className: 'page-turn-sheen page-turn-sheen-back-prev' }),
+      ]);
+      leaf = el('div', { className: 'page-turn-leaf page-turn-leaf-single-prev' }, [
+        frontFace,
+        backFace,
+      ]);
+      this.applyBoxRect(
+        leaf,
+        newRects[incomingSlot]!,
+        newArticles.length === 2 ? 'right' : 'single',
+      );
+      overlay.appendChild(leaf);
+    }
+
+    leaf.addEventListener('animationend', (event) => {
+      if (event.target === leaf && this.turnOverlay === overlay) {
+        this.clearTurnOverlay(true);
+      }
+    });
+
+    this.turnOverlay = overlay;
+    this.container.appendChild(overlay);
+    this.turnCleanupTimer = setTimeout(() => {
+      if (this.turnOverlay === overlay) {
+        this.clearTurnOverlay(true);
+      }
+    }, PAGE_TURN_CLEANUP_MS);
+  }
+
   private buildPageFrame(
     page: Page,
     pageIndex: number,
@@ -414,6 +782,7 @@ export class BookStage {
     slotIndex: number,
     isCover: boolean,
     token: number,
+    onImageMounted?: (imgSrc: string, rotationDeg: number) => void,
   ): HTMLElement {
     const surfaceClasses = isDouble
       ? `book-page relative flex flex-col min-w-0 min-h-0 overflow-hidden ${slotIndex === 0 ? 'rounded-l-xl book-page-left' : 'rounded-r-xl book-page-right'}`
@@ -443,6 +812,21 @@ export class BookStage {
       [mediaArea, captionBar],
     );
 
+    const cachedUrl = this.urlPool.peekUrl(page.asset.blobKey);
+    if (cachedUrl) {
+      loadingLabel.remove();
+      this.mountPageMedia(
+        page,
+        pageIndex,
+        isDouble,
+        cachedUrl,
+        mediaArea,
+        errorPanel,
+        onImageMounted,
+      );
+      return frame;
+    }
+
     void this.options.resolveBlob(page).then((blob) => {
       if (token !== this.renderToken) return;
       loadingLabel.remove();
@@ -455,41 +839,53 @@ export class BookStage {
       }
 
       const url = this.urlPool.getBlobUrl(page.asset.blobKey, blob);
-
-      if (page.asset.kind === 'image') {
-        const img = el('img', {
-          className:
-            'max-w-full max-h-full w-full h-full object-contain select-none transition-transform duration-150',
-          attrs: { src: url, alt: page.captionTitle || page.asset.fileName, draggable: 'false' },
-        });
-        img.style.transform = `rotate(${page.rotationDeg}deg)`;
-        img.addEventListener('error', () => {
-          img.classList.add('hidden');
-          this.showPageError(
-            errorPanel,
-            `Le fichier image « ${page.asset.fileName} » est illisible ou corrompu.`,
-          );
-        });
-
-        if (!isDouble) {
-          this.attachZoomControls(mediaArea, img, page.rotationDeg);
-        } else {
-          img.addEventListener('dblclick', () => {
-            this.options.onEditPage(pageIndex);
-          });
-        }
-
-        mediaArea.appendChild(img);
-        this.schedulePhotoAdvanceIfNeeded();
-      } else {
-        const videoEntry = this.createVideoElement(page, pageIndex, url, errorPanel);
-        this.mountedVideos.push(videoEntry);
-        mediaArea.appendChild(videoEntry.container);
-        this.applyPlaybackStatus();
-      }
+      this.mountPageMedia(page, pageIndex, isDouble, url, mediaArea, errorPanel, onImageMounted);
     });
 
     return frame;
+  }
+
+  private mountPageMedia(
+    page: Page,
+    pageIndex: number,
+    isDouble: boolean,
+    url: string,
+    mediaArea: HTMLElement,
+    errorPanel: HTMLElement,
+    onImageMounted?: (imgSrc: string, rotationDeg: number) => void,
+  ): void {
+    if (page.asset.kind === 'image') {
+      const img = el('img', {
+        className:
+          'max-w-full max-h-full w-full h-full object-contain select-none transition-transform duration-150',
+        attrs: { src: url, alt: page.captionTitle || page.asset.fileName, draggable: 'false' },
+      });
+      img.style.transform = `rotate(${page.rotationDeg}deg)`;
+      img.addEventListener('error', () => {
+        img.classList.add('hidden');
+        this.showPageError(
+          errorPanel,
+          `Le fichier image « ${page.asset.fileName} » est illisible ou corrompu.`,
+        );
+      });
+
+      if (!isDouble) {
+        this.attachZoomControls(mediaArea, img, page.rotationDeg);
+      } else {
+        img.addEventListener('dblclick', () => {
+          this.options.onEditPage(pageIndex);
+        });
+      }
+
+      mediaArea.appendChild(img);
+      onImageMounted?.(url, page.rotationDeg);
+      this.schedulePhotoAdvanceIfNeeded();
+    } else {
+      const videoEntry = this.createVideoElement(page, pageIndex, url, errorPanel);
+      this.mountedVideos.push(videoEntry);
+      mediaArea.appendChild(videoEntry.container);
+      this.applyPlaybackStatus();
+    }
   }
 
   private createVideoElement(

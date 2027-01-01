@@ -41,6 +41,10 @@ export class ObjectUrlPool {
     return this.urls.has(key);
   }
 
+  peekUrl(key: string): string | undefined {
+    return this.urls.get(key);
+  }
+
   syncWindow(items: readonly MediaItem[], centerIndex: number, radius = 1): void {
     if (items.length === 0) {
       this.revokeAll();

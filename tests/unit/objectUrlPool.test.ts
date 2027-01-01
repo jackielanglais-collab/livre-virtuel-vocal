@@ -62,4 +62,18 @@ describe('ObjectUrlPool', () => {
     expect(pool.size).toBe(0);
     expect(revokeObjectURL).toHaveBeenCalledTimes(4);
   });
+
+  it('retourne undefined ou l’URL en cache via peekUrl sans créer de nouvelle URL', () => {
+    const createObjectURL = vi.fn((blob: Blob) => `blob:${(blob as File).name}`);
+    const revokeObjectURL = vi.fn();
+    const pool = new ObjectUrlPool({ createObjectURL, revokeObjectURL });
+    const item = makeItem('cached');
+
+    expect(pool.peekUrl(item.id)).toBeUndefined();
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    const created = pool.getUrl(item);
+    expect(pool.peekUrl(item.id)).toBe(created);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
 });

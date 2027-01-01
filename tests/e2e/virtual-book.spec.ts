@@ -28,9 +28,11 @@ test.describe('Livre Virtuel Vocal v2.0 (E2E)', () => {
     await expect(page.locator('#pageTotalLabel')).toHaveText('/ 5');
     await expect(page.locator('#pageJumpInput')).toHaveValue('1');
 
-    // Navigation clavier + clic
+    // Navigation clavier + clic (avec vérification de la transition 3D page tournée)
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#pageJumpInput')).toHaveValue('2');
+    await expect(page.locator('#bookStage article')).toHaveCount(1);
+    await expect(page.locator('#bookStage .page-turn-overlay')).toHaveCount(0);
     await page.keyboard.press('End');
     await expect(page.locator('#pageJumpInput')).toHaveValue('5');
     await page.keyboard.press('Home');
@@ -41,6 +43,17 @@ test.describe('Livre Virtuel Vocal v2.0 (E2E)', () => {
     await expect(page.locator('#layoutToggleBtn')).toHaveText('Double page');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#bookStage article')).toHaveCount(2);
+    await expect(page.locator('#bookStage .page-turn-overlay')).toHaveCount(0);
+
+    // Feuilletage Double page avant (2-3 -> 4-5) puis arrière (4-5 -> 2-3)
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#pageJumpInput')).toHaveValue('4');
+    await expect(page.locator('#bookStage article')).toHaveCount(2);
+    await expect(page.locator('#bookStage .page-turn-overlay')).toHaveCount(0);
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#pageJumpInput')).toHaveValue('2');
+    await expect(page.locator('#bookStage article')).toHaveCount(2);
+    await expect(page.locator('#bookStage .page-turn-overlay')).toHaveCount(0);
 
     // Retour en page simple pour édition & marque-page
     await page.locator('#layoutToggleBtn').click();
