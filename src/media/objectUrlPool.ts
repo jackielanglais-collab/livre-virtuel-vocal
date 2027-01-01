@@ -23,14 +23,22 @@ export class ObjectUrlPool {
   }
 
   getUrl(item: MediaItem): string {
-    const existing = this.urls.get(item.id);
+    return this.getBlobUrl(item.id, item.file);
+  }
+
+  getBlobUrl(key: string, blob: Blob): string {
+    const existing = this.urls.get(key);
     if (existing) {
       return existing;
     }
 
-    const created = this.adapter.createObjectURL(item.file);
-    this.urls.set(item.id, created);
+    const created = this.adapter.createObjectURL(blob);
+    this.urls.set(key, created);
     return created;
+  }
+
+  has(key: string): boolean {
+    return this.urls.has(key);
   }
 
   syncWindow(items: readonly MediaItem[], centerIndex: number, radius = 1): void {
@@ -52,8 +60,13 @@ export class ObjectUrlPool {
       }
     }
 
+    this.syncKeys(keepIds);
+  }
+
+  syncKeys(keepKeys: Iterable<string>): void {
+    const allowed = keepKeys instanceof Set ? keepKeys : new Set(keepKeys);
     for (const [id, url] of this.urls.entries()) {
-      if (!keepIds.has(id)) {
+      if (!allowed.has(id)) {
         this.adapter.revokeObjectURL(url);
         this.urls.delete(id);
       }

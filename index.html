@@ -3,36 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
     <meta
       name="description"
-      content="Album photo et vidéo interactif feuilletable à commande vocale, conçu local-first et hors-ligne."
+      content="Album photo et vidéo interactif feuilletable à commande vocale, local-first, hors-ligne et installable (PWA)."
     />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Livre Virtuel Vocal — Album Photo &amp; Vidéo</title>
   </head>
-  <body class="h-dvh overflow-hidden flex flex-col text-slate-100">
+  <body data-theme="cinema-dark" class="h-dvh overflow-hidden flex flex-col">
     <!-- En-tête compact -->
     <header
-      class="shrink-0 w-full max-w-[1440px] mx-auto px-3 sm:px-5 pt-2.5 sm:pt-3.5 pb-1.5 flex items-center justify-between gap-3"
+      class="shrink-0 w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 pt-2 pb-1 flex flex-wrap items-center justify-between gap-2"
     >
-      <div class="flex items-baseline gap-2.5 min-w-0">
-        <h1
-          class="font-serif text-base sm:text-xl font-semibold tracking-tight text-slate-50 truncate"
-        >
+      <div class="flex items-center gap-2 min-w-0">
+        <h1 class="font-serif text-sm sm:text-lg font-semibold tracking-tight truncate">
           Livre Virtuel Vocal
         </h1>
         <span
-          class="hidden sm:inline text-xs font-medium tracking-wide uppercase text-amber-300/90"
-        >
-          v0.1
-        </span>
-      </div>
-
-      <div class="flex items-center gap-2 min-w-0">
+          id="albumTitleBadge"
+          class="hidden md:inline text-xs font-medium px-2 py-0.5 rounded-full glass-panel truncate max-w-[200px]"
+        ></span>
         <div
           id="statusBadge"
           role="status"
           aria-live="polite"
-          class="glass-panel px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-2 opacity-0 transition-opacity duration-200 shrink-0"
+          class="glass-panel px-2 py-0.5 rounded-full text-xs font-medium flex items-center gap-1.5 opacity-0 transition-opacity duration-200 shrink-0"
         >
           <span
             id="statusDot"
@@ -41,128 +38,182 @@
           ></span>
           <span id="statusText">Prêt</span>
         </div>
-
-        <div
-          id="fileInfoBadge"
-          class="hidden glass-panel px-2.5 py-1 rounded-full text-xs font-medium text-slate-200 truncate max-w-[160px] sm:max-w-[300px]"
-        ></div>
       </div>
+
+      <nav class="flex items-center gap-1 sm:gap-1.5" aria-label="Outils de l’album">
+        <button
+          id="libraryBtn"
+          type="button"
+          class="control-btn glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          title="Bibliothèque multi-albums"
+        >
+          <svg
+            class="w-3.5 h-3.5 shrink-0 text-amber-300"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 19.5A2.5 2.5 0 016.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"
+            ></path>
+          </svg>
+          <span class="hidden sm:inline">Bibliothèque</span>
+        </button>
+
+        <button
+          id="tocBtn"
+          type="button"
+          class="control-btn glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          title="Sommaire et chapitres"
+        >
+          <svg
+            class="w-3.5 h-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 6h16M4 12h16M4 18h10"
+            ></path>
+          </svg>
+          <span class="hidden md:inline">Sommaire</span>
+        </button>
+
+        <button
+          id="filmstripBtn"
+          type="button"
+          aria-pressed="false"
+          class="control-btn glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          title="Afficher ou masquer la bande de vignettes"
+        >
+          <svg
+            class="w-3.5 h-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 6h4v4H4zM10 6h4v4h-4zM16 6h4v4h-4zM4 14h4v4H4zM10 14h4v4h-4zM16 14h4v4h-4z"
+            ></path>
+          </svg>
+          <span class="hidden md:inline">Vignettes</span>
+        </button>
+
+        <button
+          id="settingsBtn"
+          type="button"
+          aria-label="Réglages, voix et audio"
+          class="control-btn glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          title="Réglages, voix hors-ligne et audio"
+        >
+          <svg
+            class="w-3.5 h-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
+            ></path>
+          </svg>
+          <span class="hidden lg:inline">Réglages</span>
+        </button>
+
+        <button
+          id="kioskBtn"
+          type="button"
+          aria-pressed="false"
+          aria-label="Activer le mode kiosque tablette"
+          class="control-btn glass-panel hover:bg-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          title="Mode kiosque immersif"
+        >
+          <svg
+            class="w-3.5 h-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"
+            ></path>
+          </svg>
+          <span class="hidden lg:inline">Kiosque</span>
+        </button>
+      </nav>
     </header>
 
-    <!-- Scène média principale (flex-1 min-h-0 pour éviter tout débordement vertical) -->
-    <main class="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-1.5 flex flex-col">
+    <!-- Scène de livre feuilletable -->
+    <main class="flex-1 min-h-0 w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 py-1 flex flex-col">
       <section
-        aria-label="Scène de lecture média"
-        class="media-stage relative flex-1 min-h-0 w-full rounded-2xl overflow-hidden flex items-center justify-center border border-white/10"
+        id="bookStage"
+        aria-label="Scène du livre virtuel"
+        class="media-stage relative flex-1 min-h-0 w-full rounded-2xl overflow-hidden flex items-center justify-center"
       >
-        <!-- État d'accueil -->
-        <div
-          id="placeholder"
-          class="text-center px-6 py-8 flex flex-col items-center gap-4 text-slate-300 max-w-lg"
-        >
-          <div
-            class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-800/80 border border-white/10 flex items-center justify-center shadow-lg"
-          >
-            <svg
-              class="w-9 h-9 sm:w-11 sm:h-11 text-amber-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.5"
-                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-              ></path>
-            </svg>
-          </div>
-          <div class="space-y-2">
-            <h2 class="font-serif text-xl sm:text-2xl font-semibold text-slate-50">
-              Ouvrez votre album photo &amp; vidéo
-            </h2>
-            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Cliquez sur <span class="font-semibold text-amber-300">« Chargement »</span> pour
-              sélectionner une ou plusieurs photos et vidéos depuis votre appareil.
-            </p>
-            <p class="text-xs sm:text-sm text-slate-400">
-              Tout reste strictement local. Raccourcis : <em>Espace</em>, <em>←</em> / <em>→</em>,
-              <em>Échap</em>.
-            </p>
-            <p class="text-xs sm:text-sm text-slate-400">
-              Commandes vocales (fr-FR) : <em>« Lecture »</em>, <em>« Pause »</em>,
-              <em>« Stop »</em>, <em>« Page suivante »</em>, <em>« Page précédente »</em>.
-            </p>
-          </div>
-        </div>
-
-        <!-- Lecteur vidéo -->
-        <video id="videoPlayer" class="hidden w-full h-full object-contain" playsinline></video>
-
-        <!-- Visionneuse image -->
-        <img
-          id="imageViewer"
-          class="hidden w-full h-full object-contain"
-          alt="Média image sélectionné"
-        />
-
-        <!-- Panneau d'erreur média (ne bloque pas la navigation) -->
-        <div
-          id="mediaError"
-          role="alert"
-          class="hidden absolute inset-6 m-auto max-w-md h-fit glass-panel rounded-2xl p-5 text-center border border-rose-400/30 shadow-2xl"
-        >
-          <div
-            class="mx-auto mb-3 w-11 h-11 rounded-full bg-rose-500/15 flex items-center justify-center"
-          >
-            <svg
-              class="w-6 h-6 text-rose-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"
-              ></path>
-            </svg>
-          </div>
-          <p class="text-sm font-semibold text-slate-50 mb-1">Impossible d’afficher ce média</p>
-          <p id="mediaErrorText" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
-        </div>
-
-        <!-- Notification toast ARIA -->
         <div
           id="toast"
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          class="toast-surface absolute bottom-3 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-50 shadow-lg opacity-0 translate-y-2 pointer-events-none z-50 text-center max-w-[92%]"
+          class="toast-surface absolute bottom-14 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-50 shadow-lg opacity-0 translate-y-2 pointer-events-none z-50 text-center max-w-[92%]"
         ></div>
+
+        <button
+          id="kioskExitBtn"
+          type="button"
+          class="hidden control-btn absolute top-3 right-3 glass-panel hover:bg-slate-800 px-3 py-1.5 rounded-full text-xs font-semibold text-amber-300 z-40 cursor-pointer"
+          aria-label="Quitter le mode kiosque"
+        >
+          Quitter le kiosque
+        </button>
       </section>
     </main>
 
-    <!-- Barre de contrôle inférieure -->
+    <!-- Bande de vignettes (filmstrip rétractable) -->
+    <section
+      id="filmstripDrawer"
+      aria-label="Bande de vignettes de l’album"
+      class="hidden kiosk-hide shrink-0 w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 pb-1"
+    >
+      <div id="filmstripInner" class="glass-panel rounded-xl overflow-hidden"></div>
+    </section>
+
+    <!-- Barre de contrôle principale -->
     <footer
-      class="shrink-0 w-full max-w-[1440px] mx-auto px-3 sm:px-5 pt-1.5 pb-2.5 sm:pb-3.5 space-y-1.5"
+      class="kiosk-hide shrink-0 w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 pt-1 pb-2 space-y-1"
     >
       <div
-        class="glass-panel rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-2 sm:gap-3"
+        class="glass-panel rounded-2xl px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-xl flex flex-wrap items-center justify-between gap-2"
       >
-        <!-- Groupe gauche : Chargement (manuel uniquement, focusable) & Micro -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Groupe gauche : Import manuel & Micro -->
+        <div class="flex items-center gap-1.5">
           <button
             id="loadBtn"
             type="button"
-            class="control-btn bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-semibold px-3 sm:px-4 py-2 rounded-xl flex items-center gap-2 transition shadow-md text-xs sm:text-sm cursor-pointer"
-            title="Sélectionner des photos ou vidéos (action manuelle uniquement)"
+            class="control-btn bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-semibold px-2.5 sm:px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition shadow-md text-xs sm:text-sm cursor-pointer"
+            title="Importer des photos, vidéos, PDF ou archive .zip (manuel uniquement)"
           >
             <svg
-              class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
+              class="w-4 h-4 shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -175,27 +226,42 @@
                 d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
               ></path>
             </svg>
-            <span>Chargement</span>
+            <span class="hidden sm:inline">Chargement</span>
           </button>
-          <input
-            type="file"
-            id="fileInput"
-            accept="image/*,video/*,.jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.mp4,.webm,.mov,.ogv,.m4v"
-            multiple
-            class="sr-only"
-            tabindex="-1"
-            aria-hidden="true"
-          />
+
+          <button
+            id="folderBtn"
+            type="button"
+            aria-label="Importer un dossier complet"
+            class="control-btn bg-slate-700 hover:bg-slate-600 text-slate-100 px-2 py-1.5 rounded-xl flex items-center gap-1 transition text-xs cursor-pointer"
+            title="Importer un dossier local complet"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+              ></path>
+            </svg>
+            <span class="hidden xl:inline">Dossier</span>
+          </button>
 
           <button
             id="micBtn"
             type="button"
             aria-pressed="false"
-            class="control-btn bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-50 font-medium px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-2 transition shadow-md text-xs sm:text-sm cursor-pointer"
+            class="control-btn bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-50 font-medium px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition shadow-md text-xs sm:text-sm cursor-pointer"
             title="Activer ou désactiver la commande vocale"
           >
             <svg
-              class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
+              class="w-4 h-4 shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -210,23 +276,59 @@
             </svg>
             <span id="micLabel">Micro OFF</span>
           </button>
+
+          <!-- Inputs cachés accessibles uniquement via les boutons ci-dessus -->
+          <input
+            type="file"
+            id="fileInput"
+            accept="image/*,video/*,.jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.mp4,.webm,.mov,.ogv,.m4v,.pdf,.zip"
+            multiple
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+          />
+          <input
+            type="file"
+            id="folderInput"
+            webkitdirectory
+            multiple
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+          />
+          <input
+            type="file"
+            id="zipInput"
+            accept=".zip,application/zip"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+          />
+          <input
+            type="file"
+            id="musicInput"
+            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+          />
         </div>
 
-        <!-- Groupe central : Navigation & Lecture -->
+        <!-- Groupe central : Pagination & Lecture -->
         <div
-          class="flex items-center gap-1.5 sm:gap-2"
+          class="flex items-center gap-1 sm:gap-1.5"
           role="group"
-          aria-label="Contrôles de lecture"
+          aria-label="Contrôles de lecture et pagination"
         >
           <button
             id="prevBtn"
             type="button"
-            aria-label="Média précédent"
+            aria-label="Page précédente"
             title="Précédent (←)"
-            class="control-btn bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 p-2 rounded-xl transition shadow-md cursor-pointer"
+            class="control-btn bg-slate-800 hover:bg-slate-700 text-slate-100 p-1.5 rounded-xl transition cursor-pointer"
           >
             <svg
-              class="w-4 h-4 sm:w-5 sm:h-5"
+              class="w-4 h-4"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -241,66 +343,29 @@
             </svg>
           </button>
 
-          <button
-            id="playBtn"
-            type="button"
-            title="Lecture (Espace ou commande vocale : Lecture)"
-            class="control-btn bg-emerald-700 hover:bg-emerald-600 active:scale-95 text-white font-medium px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-md text-xs sm:text-sm cursor-pointer"
-          >
-            <svg
-              class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
+          <form id="pageJumpForm" class="flex items-center gap-1" title="Saisir un numéro de page">
+            <input
+              id="pageJumpInput"
+              type="number"
+              min="1"
+              value="0"
+              aria-label="Numéro de page actuel"
+              class="w-11 text-center rounded-lg bg-slate-900 border border-white/15 py-1 text-xs font-mono tabular-nums text-slate-100"
+            />
+            <span id="pageTotalLabel" class="text-xs font-mono text-slate-300 tabular-nums"
+              >/ 0</span
             >
-              <path d="M8 5v14l11-7z"></path>
-            </svg>
-            <span class="hidden sm:inline">Lecture</span>
-          </button>
-
-          <button
-            id="pauseBtn"
-            type="button"
-            title="Pause (Espace ou commande vocale : Pause)"
-            class="control-btn bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-semibold px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-md text-xs sm:text-sm cursor-pointer"
-          >
-            <svg
-              class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>
-            </svg>
-            <span class="hidden sm:inline">Pause</span>
-          </button>
-
-          <button
-            id="stopBtn"
-            type="button"
-            title="Stop (Échap ou commande vocale : Stop)"
-            class="control-btn bg-rose-700 hover:bg-rose-600 active:scale-95 text-white font-medium px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shadow-md text-xs sm:text-sm cursor-pointer"
-          >
-            <svg
-              class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path d="M6 6h12v12H6z"></path>
-            </svg>
-            <span class="hidden sm:inline">Stop</span>
-          </button>
+          </form>
 
           <button
             id="nextBtn"
             type="button"
-            aria-label="Média suivant"
+            aria-label="Page suivante"
             title="Suivant (→)"
-            class="control-btn bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 p-2 rounded-xl transition shadow-md cursor-pointer"
+            class="control-btn bg-slate-800 hover:bg-slate-700 text-slate-100 p-1.5 rounded-xl transition cursor-pointer"
           >
             <svg
-              class="w-4 h-4 sm:w-5 sm:h-5"
+              class="w-4 h-4"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -314,29 +379,89 @@
               ></path>
             </svg>
           </button>
-        </div>
 
-        <!-- Groupe droit : Ambiance visuelle (OFF par défaut) -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
           <button
-            id="colorToggleBtn"
+            id="playBtn"
             type="button"
-            aria-pressed="false"
-            class="control-btn bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition shadow-md cursor-pointer"
-            title="Activer ou désactiver le cycle de couleurs d'ambiance"
+            title="Lecture (Espace)"
+            class="control-btn bg-emerald-700 hover:bg-emerald-600 text-white font-medium px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-xs cursor-pointer"
           >
-            Ambiance : OFF
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M8 5v14l11-7z"></path>
+            </svg>
+            <span class="hidden md:inline">Lecture</span>
           </button>
 
           <button
-            id="changeColorBtn"
+            id="pauseBtn"
             type="button"
-            aria-label="Changer la couleur d'ambiance immédiatement"
-            title="Changer la couleur d'ambiance immédiatement"
-            class="control-btn bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 p-2 rounded-xl transition shadow-md cursor-pointer"
+            title="Pause (Espace)"
+            class="control-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-xs cursor-pointer"
           >
             <svg
-              class="w-4 h-4 sm:w-5 sm:h-5"
+              class="w-4 h-4 shrink-0"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>
+            </svg>
+            <span class="hidden md:inline">Pause</span>
+          </button>
+
+          <button
+            id="stopBtn"
+            type="button"
+            title="Stop (S)"
+            class="control-btn bg-rose-700 hover:bg-rose-600 text-white font-medium px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-xs cursor-pointer"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M6 6h12v12H6z"></path>
+            </svg>
+            <span class="hidden md:inline">Stop</span>
+          </button>
+        </div>
+
+        <!-- Groupe droit : Affichage (Simple/Double, Thème, Plein écran) -->
+        <div class="flex items-center gap-1.5">
+          <button
+            id="layoutToggleBtn"
+            type="button"
+            aria-pressed="false"
+            class="control-btn bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+            title="Basculer entre page simple et double page"
+          >
+            Page simple
+          </button>
+
+          <button
+            id="themeQuickBtn"
+            type="button"
+            class="hidden sm:inline-flex control-btn bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+            title="Changer de thème de lecture"
+          >
+            Sombre cinéma
+          </button>
+
+          <button
+            id="fullscreenBtn"
+            type="button"
+            aria-label="Activer ou quitter le plein écran"
+            title="Plein écran (F)"
+            class="control-btn bg-slate-700 hover:bg-slate-600 text-slate-100 p-1.5 rounded-xl transition cursor-pointer"
+          >
+            <svg
+              class="w-4 h-4"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -346,23 +471,28 @@
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 stroke-width="2"
-                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
+                d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"
               ></path>
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Zone de retour vocal accessible -->
       <p
         id="voiceFeedback"
         role="status"
         aria-live="polite"
-        class="text-center text-xs text-slate-200/90 font-medium truncate px-2"
+        class="text-center text-xs font-medium truncate px-2 stage-muted"
       >
         Reconnaissance vocale en attente. Cliquez sur « Micro OFF » pour l’activer.
       </p>
     </footer>
+
+    <!-- Tiroirs latéraux (Bibliothèque, Sommaire, Éditeur de page, Réglages) -->
+    <div
+      id="drawerBackdrop"
+      class="hidden fixed inset-0 bg-slate-950/60 z-50 flex justify-end"
+    ></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

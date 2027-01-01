@@ -8,6 +8,12 @@ export type PlaybackMode = 'manual' | 'slideshow';
 
 export type PlaybackStatus = 'idle' | 'playing' | 'paused' | 'stopped' | 'error';
 
+export type RotationDeg = 0 | 90 | 180 | 270;
+
+export type VoiceEngineMode = 'auto' | 'web-speech' | 'local-offline';
+
+export type VoiceListenMode = 'continuous' | 'push-to-talk';
+
 export type MicStatus =
   'unsupported' | 'off' | 'starting' | 'listening' | 'paused-for-video' | 'error-fatal';
 
@@ -30,6 +36,15 @@ export interface MediaItem {
   lastModified: number;
 }
 
+export interface ExifMetadata {
+  dateTaken?: string;
+  isoDate?: string;
+  camera?: string;
+  latitude?: number;
+  longitude?: number;
+  locationLabel?: string;
+}
+
 export interface MediaAsset {
   id: string;
   fileName: string;
@@ -48,9 +63,17 @@ export interface Page {
   id: string;
   order: number;
   asset: MediaAsset;
+  captionTitle?: string;
   caption?: string;
+  chapter?: string;
+  dateTaken?: string;
+  location?: string;
   isBookmarked: boolean;
+  rotationDeg: RotationDeg;
   slideDurationMs?: number;
+  voiceNoteKey?: string;
+  dominantColor?: string;
+  exif?: ExifMetadata;
 }
 
 export interface Album {
@@ -60,6 +83,16 @@ export interface Album {
   pages: Page[];
   lastReadPageIndex: number;
   defaultSlideDurationMs: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AlbumSummary {
+  id: string;
+  title: string;
+  coverPageId?: string;
+  pageCount: number;
+  lastReadPageIndex: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -75,12 +108,45 @@ export interface PlaybackState {
   errorMessage?: string;
 }
 
+export interface AppSettings {
+  theme: ThemeId;
+  layoutMode: LayoutMode;
+  slideDurationMs: number;
+  coverIsolated: boolean;
+  pageTurnSound: boolean;
+  ttsAutoRead: boolean;
+  voiceEngine: VoiceEngineMode;
+  voiceListenMode: VoiceListenMode;
+  wakeWordEnabled: boolean;
+  wakeWord: string;
+  autoPauseMicOnVideo: boolean;
+  bgMusicVolume: number;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  theme: 'cinema-dark',
+  layoutMode: 'single',
+  slideDurationMs: 4000,
+  coverIsolated: true,
+  pageTurnSound: true,
+  ttsAutoRead: false,
+  voiceEngine: 'auto',
+  voiceListenMode: 'continuous',
+  wakeWordEnabled: false,
+  wakeWord: 'livre',
+  autoPauseMicOnVideo: true,
+  bgMusicVolume: 0.35,
+};
+
 export type VoiceCommand =
   | { type: 'NEXT_PAGE' }
   | { type: 'PREV_PAGE' }
   | { type: 'FIRST_PAGE' }
   | { type: 'LAST_PAGE' }
   | { type: 'GO_TO_PAGE'; pageNumber: number }
+  | { type: 'NEXT_CHAPTER' }
+  | { type: 'OPEN_TOC' }
+  | { type: 'READ_CAPTION' }
   | { type: 'PLAY' }
   | { type: 'PAUSE' }
   | { type: 'STOP' }
@@ -89,3 +155,47 @@ export type VoiceCommand =
   | { type: 'SET_LAYOUT'; mode: LayoutMode }
   | { type: 'MUTE' }
   | { type: 'UNMUTE' };
+
+export type LocalVoiceCommandType = 'NEXT_PAGE' | 'PREV_PAGE' | 'PLAY' | 'PAUSE' | 'STOP';
+
+export interface VoiceTemplate {
+  id: string;
+  commandType: LocalVoiceCommandType;
+  frames: number[][];
+  createdAt: number;
+}
+
+export interface AlbumZipPageEntry {
+  order: number;
+  mediaPath: string;
+  fileName: string;
+  mimeType: string;
+  kind: MediaKind;
+  sizeBytes: number;
+  lastModified: number;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  captionTitle?: string;
+  caption?: string;
+  chapter?: string;
+  dateTaken?: string;
+  location?: string;
+  isBookmarked: boolean;
+  rotationDeg: RotationDeg;
+  slideDurationMs?: number;
+  dominantColor?: string;
+  exif?: ExifMetadata;
+  voiceNotePath?: string;
+  isCover?: boolean;
+}
+
+export interface AlbumZipManifest {
+  schemaVersion: 1;
+  title: string;
+  defaultSlideDurationMs: number;
+  lastReadPageIndex: number;
+  createdAt: number;
+  updatedAt: number;
+  pages: AlbumZipPageEntry[];
+}

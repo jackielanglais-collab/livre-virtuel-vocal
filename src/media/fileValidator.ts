@@ -11,6 +11,9 @@ export const IMAGE_EXTENSIONS = new Set([
 ]);
 
 export const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.ogv', '.m4v']);
+export const PDF_EXTENSIONS = new Set(['.pdf']);
+export const ZIP_EXTENSIONS = new Set(['.zip']);
+export const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.webm']);
 
 const EXTENSION_MIME_FALLBACK: Readonly<Record<string, string>> = {
   '.jpg': 'image/jpeg',
@@ -70,6 +73,24 @@ export function detectMediaKind(file: Pick<File, 'name' | 'type'>): MediaKind | 
   }
 
   return null;
+}
+
+export function isPdfFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const mime = file.type.trim().toLowerCase();
+  if (mime === 'application/pdf') return true;
+  return PDF_EXTENSIONS.has(extractExtension(file.name));
+}
+
+export function isZipFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const mime = file.type.trim().toLowerCase();
+  if (mime === 'application/zip' || mime === 'application/x-zip-compressed') return true;
+  return ZIP_EXTENSIONS.has(extractExtension(file.name));
+}
+
+export function isAudioFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const mime = file.type.trim().toLowerCase();
+  if (mime.startsWith('audio/')) return true;
+  return AUDIO_EXTENSIONS.has(extractExtension(file.name));
 }
 
 export function sortMediaItemsNaturally(items: readonly MediaItem[]): MediaItem[] {
