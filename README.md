@@ -23,15 +23,23 @@ Fonctionnalités disponibles :
 
 Prérequis : **Node.js 22+** et **npm**.
 
+### Lancement en un double-clic sous Windows
+
+1. Installez **Node.js LTS** (qui inclut `npm`) depuis [nodejs.org/fr](https://nodejs.org/fr) (ou via `winget install OpenJS.NodeJS.LTS`).
+2. Extrayez l’archive `.zip` téléchargée depuis GitHub (_clic droit → Extraire tout…_).
+3. Double-cliquez sur **`Lancer-Livre-Virtuel.bat`** : le script installe automatiquement les dépendances au premier lancement, compile la PWA hors-ligne et ouvre l’application dans votre navigateur (Chrome ou Edge recommandés pour la commande vocale).
+
+### Commandes manuelles
+
 ```bash
 npm install           # Installer les dépendances
 npm run dev           # Lancer le serveur de développement local (Vite)
 npm run typecheck     # Vérifier les types TypeScript (mode strict)
 npm run lint          # Exécuter ESLint (incluant les règles anti-XSS)
 npm run format:check  # Vérifier le formatage Prettier
-npm test              # Lancer les tests unitaires Vitest (14 suites, 49 tests)
+npm test              # Lancer les tests unitaires Vitest (15 suites, 54 tests)
 npm run build         # Compiler et générer la PWA hors-ligne dans dist/
-npm run test:e2e      # Lancer le test E2E Playwright sur Chrome
+npm run test:e2e      # Lancer les tests E2E Playwright sur Chrome
 ```
 
 ---
