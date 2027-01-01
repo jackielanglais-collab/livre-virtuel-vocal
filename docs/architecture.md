@@ -16,15 +16,15 @@ Ce document décrit l'architecture cible du projet **Livre Virtuel Vocal** (albu
 
 ## 2. Stack technique cible
 
-| Couche | Technologie choisie | Justification |
-| :--- | :--- | :--- |
-| **Build & serveur dev** | Vite | Démarrage rapide, bundling ESM optimisé, support natif TypeScript et assets locaux. |
-| **Langage** | TypeScript (`strict: true`) | Contrats explicites pour les états de lecture, commandes vocales et modèles d'album. |
-| **Styles** | Tailwind CSS (compilé au build) | Remplace Tailwind Play CDN ; CSS purgé, versionné, fonctionnel hors-ligne. |
-| **Tests unitaires** | Vitest | Tests rapides du parseur vocal, du tri naturel, du store et du gestionnaire d'`ObjectURL`. |
-| **Tests E2E** | Playwright | Validation du feuilletage, de l'import mixte photo/vidéo, du clavier et de la responsivité. |
-| **Qualité de code** | ESLint + Prettier | Cohérence de style, détection statique des bugs et des usages DOM non sûrs. |
-| **Persistance locale** | IndexedDB (via `idb`) | Stockage asynchrone des métadonnées, miniatures, blobs médias et marque-pages. |
+| Couche                      | Technologie choisie                           | Justification                                                                                                                 |
+| :-------------------------- | :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| **Build & serveur dev**     | Vite                                          | Démarrage rapide, bundling ESM optimisé, support natif TypeScript et assets locaux.                                           |
+| **Langage**                 | TypeScript (`strict: true`)                   | Contrats explicites pour les états de lecture, commandes vocales et modèles d'album.                                          |
+| **Styles**                  | Tailwind CSS (compilé au build)               | Remplace Tailwind Play CDN ; CSS purgé, versionné, fonctionnel hors-ligne.                                                    |
+| **Tests unitaires**         | Vitest                                        | Tests rapides du parseur vocal, du tri naturel, du store et du gestionnaire d'`ObjectURL`.                                    |
+| **Tests E2E**               | Playwright                                    | Validation du feuilletage, de l'import mixte photo/vidéo, du clavier et de la responsivité.                                   |
+| **Qualité de code**         | ESLint + Prettier                             | Cohérence de style, détection statique des bugs et des usages DOM non sûrs.                                                   |
+| **Persistance locale**      | IndexedDB (via `idb`)                         | Stockage asynchrone des métadonnées, miniatures, blobs médias et marque-pages.                                                |
 | **Distribution hors-ligne** | PWA (Service Worker + `manifest.webmanifest`) | Mise en cache complète des assets statiques, installable sur tablette/desktop, compatible HTTPS requis par la Web Speech API. |
 
 ---
@@ -121,12 +121,7 @@ export type PlaybackMode = 'manual' | 'slideshow';
 export type PlaybackStatus = 'idle' | 'playing' | 'paused' | 'stopped' | 'error';
 
 export type MicStatus =
-  | 'unsupported'
-  | 'off'
-  | 'starting'
-  | 'listening'
-  | 'paused-for-video'
-  | 'error-fatal';
+  'unsupported' | 'off' | 'starting' | 'listening' | 'paused-for-video' | 'error-fatal';
 
 export interface MediaAsset {
   id: string;
@@ -240,7 +235,7 @@ Pour éviter de saturer la mémoire vive sur des albums de plusieurs centaines d
    - Remplacement de la ponctuation par des espaces et réduction des espaces multiples.
    - Exemple : `« Page  précédente ! »` → `"page precedente"`.
 3. **Analyse d'intention (`IntentParser`)** :
-   - Matching par expressions régulières avec **limites de mots** (adaptées aux chaînes ASCII normalisées : `(?:^|\s)...(?=\s|$)` ou `\b`) afin d'éliminer les faux positifs du prototype v0 (*« propose »* ne déclenche plus `PAUSE`, *« délire »* ne déclenche plus `PLAY`).
+   - Matching par expressions régulières avec **limites de mots** (adaptées aux chaînes ASCII normalisées : `(?:^|\s)...(?=\s|$)` ou `\b`) afin d'éliminer les faux positifs du prototype v0 (_« propose »_ ne déclenche plus `PAUSE`, _« délire »_ ne déclenche plus `PLAY`).
    - Priorisation des commandes spécifiques sur les commandes génériques (ex. `"quitter plein ecran"` évalué avant `"plein ecran"`, `"page suivante"` évalué avant `"page N"`).
    - Extraction des numéros de page en chiffres (`"page 12"`, `"va a la page 3"`) et en toutes lettres en français (`"page un"`, `"page deux"`, ..., `"page vingt"`, `"page trente-cinq"`, `"premiere page"`, `"derniere page"`).
    - Seuil de confiance minimal paramétrable (lorsque `SpeechRecognitionAlternative.confidence` est renseigné et non nul).
@@ -260,8 +255,9 @@ off ──(clic activer)──► starting ──(onstart)──► listening
 ```
 
 Règles clés :
+
 - **Distinguer erreurs temporaires et fatales** : `no-speech` est ignoré silencieusement ; les erreurs `not-allowed`, `service-not-allowed` et `audio-capture` passent immédiatement en `error-fatal` sans relancer `start()`. Les erreurs `network` appliquent un backoff limité (max 2 tentatives) avant passage en `error-fatal`.
-- **Préserver le message d'erreur** : un drapeau d'état empêche le handler `onend` d'écraser le message diagnostic affiché par `onerror` par un générique *« Microphone désactivé »*.
+- **Préserver le message d'erreur** : un drapeau d'état empêche le handler `onend` d'écraser le message diagnostic affiché par `onerror` par un générique _« Microphone désactivé »_.
 - **Synchronisation stricte** : si `rec.start()` lève une exception dans la reprise automatique, l'état repasse immédiatement à `off` (ou `error-fatal`) pour ne jamais laisser le voyant `Micro ON` désynchronisé.
 
 ### 7.3 Protection contre l'auto-déclenchement par les vidéos
@@ -270,7 +266,7 @@ Trois stratégies complémentaires (configurables par l'utilisateur) empêchent 
 
 1. **Auto-pause du micro pendant la lecture vidéo sonore** (activée par défaut) : dès qu'une vidéo non muette joue, le micro bascule en `paused-for-video` et reprend automatiquement à la pause ou à la fin de la vidéo.
 2. **Mode Push-to-Talk (maintien d'une touche ou bouton)** : alternatif au mode écoute continue, par exemple en maintenant la touche `V`.
-3. **Mot-clé d'éveil optionnel** (ex. *« livre … »*) : filtre les commandes en mode mains libres bruyant (ex. *« livre page suivante »*).
+3. **Mot-clé d'éveil optionnel** (ex. _« livre … »_) : filtre les commandes en mode mains libres bruyant (ex. _« livre page suivante »_).
 
 ### 7.4 Évolution prête pour la voix 100 % locale (WASM)
 
@@ -301,11 +297,11 @@ L'interface `SpeechAdapter` permet d'ajouter ultérieurement un adaptateur local
 
 ### 8.3 Matrice de compatibilité navigateurs (cible v1.0)
 
-| Navigateur | Feuilletage & Médias | Persistence IndexedDB | Web Speech API (`fr-FR`) |
-| :--- | :---: | :---: | :--- |
-| **Chrome / Chromium (desktop & Android)** | Complet | Complet | Supporté (`https://` ou `localhost`, en ligne) |
-| **Edge (desktop)** | Complet | Complet | Supporté (`https://` ou `localhost`, en ligne) |
-| **Safari (macOS / iOS)** | Complet | Complet | Partiel / instable en `continuous = true` → mode coup par coup ou désactivation gracieuse |
-| **Firefox (desktop & Android)** | Complet | Complet | Non supporté nativement → dégradation gracieuse 100 % clavier/tactile/souris |
+| Navigateur                                | Feuilletage & Médias | Persistence IndexedDB | Web Speech API (`fr-FR`)                                                                  |
+| :---------------------------------------- | :------------------: | :-------------------: | :---------------------------------------------------------------------------------------- |
+| **Chrome / Chromium (desktop & Android)** |       Complet        |        Complet        | Supporté (`https://` ou `localhost`, en ligne)                                            |
+| **Edge (desktop)**                        |       Complet        |        Complet        | Supporté (`https://` ou `localhost`, en ligne)                                            |
+| **Safari (macOS / iOS)**                  |       Complet        |        Complet        | Partiel / instable en `continuous = true` → mode coup par coup ou désactivation gracieuse |
+| **Firefox (desktop & Android)**           |       Complet        |        Complet        | Non supporté nativement → dégradation gracieuse 100 % clavier/tactile/souris              |
 
 > **Contrainte `file://`** : l'ouverture directe en `file://` ne permet pas de mémoriser l'autorisation microphone ni d'exécuter un Service Worker. L'application est prévue pour être servie via `http://localhost` (en local) ou `https://` (en hébergement statique/PWA).
