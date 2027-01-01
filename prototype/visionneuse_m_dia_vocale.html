@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visionneuse Média à Commande Vocale</title>
+    <!-- Chargement de Tailwind CSS pour un design moderne et responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Police Inter pour une meilleure lisibilité -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Transition douce pour le changement de couleur de fond aléatoire */
+            transition: background-color 2.5s ease-in-out;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* Fenêtre de lecture occupant exactement 80% de la largeur et de la hauteur de l'écran */
+        .media-viewer-container {
+            width: 80vw;
+            height: 80vh;
+            max-width: 80vw;
+            max-height: 80vh;
+        }
+
+        /* Les médias s'adaptent sans déformation */
+        .media-viewer-container video,
+        .media-viewer-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Animation d'onde pour l'indicateur du microphone actif */
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+            }
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        .mic-active {
+            animation: pulse-ring 1.5s infinite;
+        }
+
+        /* Effet de verre dépoli pour les panneaux de contrôle */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.80);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 bg-slate-900 text-white select-none">
+
+    <!-- Fenêtre de lecture principale (80vw x 80vh) -->
+    <main class="media-viewer-container relative bg-black/90 rounded-2xl shadow-2xl overflow-hidden flex items-center justify-center border border-white/20">
+        
+        <!-- Message d'accueil lorsqu'aucun fichier n'est chargé -->
+        <div id="placeholder" class="text-center p-6 flex flex-col items-center gap-4 text-gray-300">
+            <svg class="w-16 h-16 sm:w-20 sm:h-20 text-indigo-400 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-semibold text-white mb-2">Visionneuse Média Vocale</h1>
+                <p class="text-sm sm:text-base max-w-md mx-auto">
+                    Cliquez sur le bouton <span class="font-semibold text-indigo-300">« Chargement »</span> ci-dessous pour sélectionner une vidéo ou une ou plusieurs images.
+                </p>
+                <p class="text-xs sm:text-sm text-gray-400 mt-2">
+                    Commandes vocales : <em>« Lecture »</em>, <em>« Pause »</em>, <em>« Stop »</em>
+                </p>
+            </div>
+        </div>
+
+        <!-- Élément vidéo -->
+        <video id="videoPlayer" class="hidden" playsinline></video>
+
+        <!-- Élément image -->
+        <img id="imageViewer" class="hidden" alt="Média image sélectionné">
+
+        <!-- Badge d'état discret en haut à gauche -->
+        <div id="statusBadge" class="absolute top-3 left-3 glass-panel px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 opacity-0 transition-opacity duration-300 pointer-events-none">
+            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="statusText">Prêt</span>
+        </div>
+
+        <!-- Badge compteur de fichiers en haut à droite (utile pour un diaporama d'images) -->
+        <div id="fileInfoBadge" class="absolute top-3 right-3 glass-panel px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium hidden pointer-events-none truncate max-w-[50%]">
+            Aucun fichier
+        </div>
+
+        <!-- Notification toast intégrée (remplace alert()) -->
+        <div id="toast" class="absolute bottom-4 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-xl text-sm font-medium text-white shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50 text-center max-w-[90%]">
+            Message
+        </div>
+    </main>
+
+    <!-- Barre de contrôle principale -->
+    <footer class="w-[80vw] mt-3 glass-panel rounded-2xl p-3 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+        
+        <!-- Groupe gauche : Chargement (Non vocal) & Micro -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <!-- Bouton Chargement (input file caché et stylisé en label) -->
+            <label for="fileInput" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-medium px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-md text-sm sm:text-base" title="Sélectionner des vidéos ou images (non vocal)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+                <span>Chargement</span>
+            </label>
+            <input type="file" id="fileInput" accept="video/*,image/*" multiple class="hidden">
+
+            <!-- Bouton Activation/Désactivation de la commande vocale -->
+            <button id="micBtn" type="button" class="bg-gray-700 hover:bg-gray-600 active:scale-95 text-white font-medium px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-md text-sm sm:text-base" title="Activer ou désactiver la commande vocale">
+                <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+                <span id="micLabel">Micro OFF</span>
+            </button>
+        </div>
+
+        <!-- Groupe central : Boutons Lecture / Pause / Stop -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button id="playBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-medium px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-md text-sm sm:text-base" title="Lecture (commande vocale : Lecture)">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"></path>
+                </svg>
+                <span>Lecture</span>
+            </button>
+
+            <button id="pauseBtn" type="button" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-white font-medium px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-md text-sm sm:text-base" title="Pause (commande vocale : Pause)">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>
+                </svg>
+                <span>Pause</span>
+            </button>
+
+            <button id="stopBtn" type="button" class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-medium px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-md text-sm sm:text-base" title="Stop (commande vocale : Stop)">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 6h12v12H6z"></path>
+                </svg>
+                <span>Stop</span>
+            </button>
+        </div>
+
+        <!-- Groupe droit : Contrôle de la couleur de fond aléatoire -->
+        <div class="flex items-center gap-2">
+            <button id="colorToggleBtn" type="button" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl transition shadow-md" title="Mettre en pause ou reprendre le changement de couleur">
+                Couleurs : ON
+            </button>
+            <button id="changeColorBtn" type="button" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white p-2.5 rounded-xl transition shadow-md" title="Changer de couleur immédiatement">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
+                </svg>
+            </button>
+        </div>
+    </footer>
+
+    <!-- Affichage de la dernière commande vocale reconnue -->
+    <div id="voiceFeedback" class="w-[80vw] mt-2 text-center text-xs sm:text-sm text-white/90 font-medium drop-shadow">
+        Reconnaissance vocale en attente. Cliquez sur « Micro OFF » pour l'activer.
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. RÉFÉRENCES AUX ÉLÉMENTS DU DOM
+            // =========================================================================
+            const fileInput = document.getElementById('fileInput');
+            const placeholder = document.getElementById('placeholder');
+            const videoPlayer = document.getElementById('videoPlayer');
+            const imageViewer = document.getElementById('imageViewer');
+            const statusBadge = document.getElementById('statusBadge');
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const fileInfoBadge = document.getElementById('fileInfoBadge');
+            const toast = document.getElementById('toast');
+            const voiceFeedback = document.getElementById('voiceFeedback');
+
+            const playBtn = document.getElementById('playBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const micBtn = document.getElementById('micBtn');
+            const micLabel = document.getElementById('micLabel');
+            const colorToggleBtn = document.getElementById('colorToggleBtn');
+            const changeColorBtn = document.getElementById('changeColorBtn');
+
+            // =========================================================================
+            // 2. ÉTAT DE L'APPLICATION
+            // =========================================================================
+            let loadedFiles = [];         // Liste des fichiers sélectionnés
+            let currentObjectUrls = [];   // URLs temporaires pour libérer la mémoire
+            let currentIndex = 0;         // Index du fichier affiché
+            let mediaType = null;         // 'video' ou 'image'
+            let slideshowTimer = null;    // Minuteur pour le diaporama d'images
+            let isSlideshowPlaying = false;
+            let toastTimer = null;
+
+            // Gestion de la couleur de fond
+            let autoColorEnabled = true;
+            let colorInterval = null;
+
+            // Gestion de la reconnaissance vocale
+            let recognition = null;
+            let isListening = false;
+
+            // =========================================================================
+            // 3. UTILITAIRES VISUELS (TOAST & BADGE D'ÉTAT)
+            // =========================================================================
+            function showToast(message, duration = 2800) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toast.textContent = message;
+                toast.classList.remove('opacity-0', 'translate-y-2');
+                toast.classList.add('opacity-100', 'translate-y-0');
+
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('opacity-100', 'translate-y-0');
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                }, duration);
+            }
+
+            function updateStatus(text, colorClass = 'bg-emerald-400') {
+                statusText.textContent = text;
+                statusDot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+                statusBadge.classList.remove('opacity-0');
+                statusBadge.classList.add('opacity-100');
+            }
+
+            // =========================================================================
+            // 4. COULEUR DE FOND ALÉATOIRE
+            // =========================================================================
+            function getRandomColor() {
+                // Génère une couleur HSL harmonieuse et suffisamment profonde pour le contraste
+                const hue = Math.floor(Math.random() * 360);
+                const saturation = 55 + Math.floor(Math.random() * 30); // 55% à 85%
+                const lightness = 20 + Math.floor(Math.random() * 25);  // 20% à 45%
+                return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+            }
+
+            function applyRandomBackgroundColor() {
+                document.body.style.backgroundColor = getRandomColor();
+            }
+
+            function startColorCycle() {
+                if (colorInterval) clearInterval(colorInterval);
+                applyRandomBackgroundColor();
+                colorInterval = setInterval(() => {
+                    if (autoColorEnabled) {
+                        applyRandomBackgroundColor();
+                    }
+                }, 4000);
+            }
+
+            colorToggleBtn.addEventListener('click', () => {
+                autoColorEnabled = !autoColorEnabled;
+                colorToggleBtn.textContent = autoColorEnabled ? 'Couleurs : ON' : 'Couleurs : OFF';
+                showToast(autoColorEnabled ? 'Variation des couleurs activée' : 'Variation des couleurs en pause');
+            });
+
+            changeColorBtn.addEventListener('click', () => {
+                applyRandomBackgroundColor();
+            });
+
+            // =========================================================================
+            // 5. CHARGEMENT ET AFFICHAGE DES FICHIERS (NON VOCAL)
+            // =========================================================================
+            function clearObjectUrls() {
+                currentObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+                currentObjectUrls = [];
+            }
+
+            function stopSlideshow() {
+                if (slideshowTimer) {
+                    clearInterval(slideshowTimer);
+                    slideshowTimer = null;
+                }
+                isSlideshowPlaying = false;
+            }
+
+            function displayMediaAtIndex(index) {
+                if (!loadedFiles.length) return;
+
+                currentIndex = (index + loadedFiles.length) % loadedFiles.length;
+                const file = loadedFiles[currentIndex];
+                const url = currentObjectUrls[currentIndex];
+
+                placeholder.classList.add('hidden');
+                fileInfoBadge.classList.remove('hidden');
+                fileInfoBadge.textContent = loadedFiles.length > 1
+                    ? `${currentIndex + 1}/${loadedFiles.length} — ${file.name}`
+                    : file.name;
+
+                if (file.type.startsWith('video/')) {
+                    mediaType = 'video';
+                    imageViewer.classList.add('hidden');
+                    videoPlayer.classList.remove('hidden');
+                    videoPlayer.src = url;
+                    videoPlayer.load();
+                    updateStatus('Vidéo chargée', 'bg-indigo-400');
+                } else if (file.type.startsWith('image/')) {
+                    mediaType = 'image';
+                    videoPlayer.pause();
+                    videoPlayer.classList.add('hidden');
+                    imageViewer.classList.remove('hidden');
+                    imageViewer.src = url;
+                    updateStatus('Image affichée', 'bg-sky-400');
+                }
+            }
+
+            fileInput.addEventListener('change', (event) => {
+                const files = Array.from(event.target.files || []);
+                if (!files.length) return;
+
+                stopSlideshow();
+                clearObjectUrls();
+
+                // Filtrer uniquement les vidéos et images valides
+                const validFiles = files.filter((f) => f.type.startsWith('video/') || f.type.startsWith('image/'));
+                if (!validFiles.length) {
+                    showToast('Veuillez sélectionner une vidéo ou une image valide.');
+                    return;
+                }
+
+                loadedFiles = validFiles;
+                currentObjectUrls = validFiles.map((f) => URL.createObjectURL(f));
+                currentIndex = 0;
+
+                displayMediaAtIndex(0);
+                showToast(`${validFiles.length} fichier(s) chargé(s) avec succès`);
+
+                // Démarrer la lecture automatiquement si c'est une vidéo
+                if (mediaType === 'video') {
+                    handlePlay();
+                }
+            });
+
+            // Passer à la vidéo suivante si plusieurs fichiers sont chargés
+            videoPlayer.addEventListener('ended', () => {
+                if (loadedFiles.length > 1) {
+                    displayMediaAtIndex(currentIndex + 1);
+                    handlePlay();
+                } else {
+                    updateStatus('Terminé', 'bg-gray-400');
+                }
+            });
+
+            // =========================================================================
+            // 6. ACTIONS : LECTURE / PAUSE / STOP
+            // =========================================================================
+            function handlePlay() {
+                if (!loadedFiles.length) {
+                    showToast('Aucun fichier chargé. Cliquez sur « Chargement ».');
+                    updateStatus('Aucun média', 'bg-rose-400');
+                    return;
+                }
+
+                if (mediaType === 'video') {
+                    videoPlayer.play()
+                        .then(() => {
+                            updateStatus('Lecture en cours', 'bg-emerald-400');
+                            showToast('Lecture');
+                        })
+                        .catch((err) => {
+                            console.error('Erreur de lecture vidéo :', err);
+                            showToast('Impossible de lancer la lecture vidéo.');
+                        });
+                } else if (mediaType === 'image') {
+                    if (loadedFiles.length > 1) {
+                        if (!isSlideshowPlaying) {
+                            isSlideshowPlaying = true;
+                            slideshowTimer = setInterval(() => {
+                                displayMediaAtIndex(currentIndex + 1);
+                            }, 3500);
+                            updateStatus('Diaporama en lecture', 'bg-emerald-400');
+                            showToast('Diaporama démarré');
+                        } else {
+                            showToast('Diaporama déjà en cours');
+                        }
+                    } else {
+                        updateStatus('Image affichée (Lecture)', 'bg-emerald-400');
+                        showToast('Image unique en cours d\'affichage');
+                    }
+                }
+            }
+
+            function handlePause() {
+                if (!loadedFiles.length) {
+                    showToast('Aucun fichier chargé.');
+                    return;
+                }
+
+                if (mediaType === 'video') {
+                    videoPlayer.pause();
+                    updateStatus('En pause', 'bg-amber-400');
+                    showToast('Pause');
+                } else if (mediaType === 'image') {
+                    stopSlideshow();
+                    updateStatus('Diaporama en pause', 'bg-amber-400');
+                    showToast('Pause');
+                }
+            }
+
+            function handleStop() {
+                if (!loadedFiles.length) {
+                    showToast('Aucun fichier chargé.');
+                    return;
+                }
+
+                if (mediaType === 'video') {
+                    videoPlayer.pause();
+                    videoPlayer.currentTime = 0;
+                    updateStatus('Arrêté', 'bg-rose-500');
+                    showToast('Stop');
+                } else if (mediaType === 'image') {
+                    stopSlideshow();
+                    displayMediaAtIndex(0);
+                    updateStatus('Diaporama arrêté', 'bg-rose-500');
+                    showToast('Stop (retour au début)');
+                }
+            }
+
+            playBtn.addEventListener('click', handlePlay);
+            pauseBtn.addEventListener('click', handlePause);
+            stopBtn.addEventListener('click', handleStop);
+
+            // =========================================================================
+            // 7. RECONNAISSANCE VOCALE (API WEB SPEECH - fr-FR)
+            //    Note : Le bouton "Chargement" n'est volontairement pas déclenchable à la voix
+            // =========================================================================
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            function initSpeechRecognition() {
+                if (!SpeechRecognition) {
+                    voiceFeedback.textContent = 'Votre navigateur ne supporte pas la reconnaissance vocale (essayez Chrome ou Edge).';
+                    micBtn.disabled = true;
+                    micBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    return null;
+                }
+
+                const rec = new SpeechRecognition();
+                rec.lang = 'fr-FR';
+                rec.continuous = true;
+                rec.interimResults = false;
+
+                rec.onstart = () => {
+                    isListening = true;
+                    micBtn.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                    micBtn.classList.add('bg-red-600', 'hover:bg-red-500', 'mic-active');
+                    micLabel.textContent = 'Micro ON';
+                    voiceFeedback.textContent = 'Écoute active... Dites « Lecture », « Pause » ou « Stop ».';
+                };
+
+                rec.onend = () => {
+                    // Relance automatiquement si l'utilisateur n'a pas volontairement coupé le micro
+                    if (isListening) {
+                        try {
+                            rec.start();
+                        } catch (e) {
+                            console.warn('Reprise du micro ignorée :', e);
+                        }
+                    } else {
+                        micBtn.classList.remove('bg-red-600', 'hover:bg-red-500', 'mic-active');
+                        micBtn.classList.add('bg-gray-700', 'hover:bg-gray-600');
+                        micLabel.textContent = 'Micro OFF';
+                        voiceFeedback.textContent = 'Microphone désactivé.';
+                    }
+                };
+
+                rec.onerror = (event) => {
+                    if (event.error === 'no-speech') {
+                        // Aucun bruit détecté : comportement normal en écoute continue, on ignore silencieusement
+                        return;
+                    }
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        console.error('Erreur de reconnaissance vocale :', event.error);
+                        isListening = false;
+                        showToast('Accès au microphone refusé par le navigateur.');
+                        voiceFeedback.textContent = 'Autorisez le microphone dans les paramètres du navigateur.';
+                    } else {
+                        console.error('Erreur de reconnaissance vocale :', event.error);
+                        showToast(`Erreur vocale : ${event.error}`);
+                    }
+                };
+
+                rec.onresult = (event) => {
+                    const lastResultIndex = event.results.length - 1;
+                    const transcript = event.results[lastResultIndex][0].transcript.trim().toLowerCase();
+                    voiceFeedback.textContent = `Commande entendue : « ${transcript} »`;
+
+                    // Seules les commandes Lecture, Pause et Stop sont traitées
+                    if (transcript.includes('lecture') || transcript.includes('lire') || transcript.includes('play') || transcript.includes('démarrer')) {
+                        handlePlay();
+                    } else if (transcript.includes('pause') || transcript.includes('pose')) {
+                        handlePause();
+                    } else if (transcript.includes('stop') || transcript.includes('arrêter') || transcript.includes('arrêt') || transcript.includes('arrete')) {
+                        handleStop();
+                    }
+                };
+
+                return rec;
+            }
+
+            recognition = initSpeechRecognition();
+
+            micBtn.addEventListener('click', () => {
+                if (!recognition) return;
+
+                if (isListening) {
+                    isListening = false;
+                    recognition.stop();
+                    showToast('Commande vocale désactivée');
+                } else {
+                    try {
+                        isListening = true;
+                        recognition.start();
+                        showToast('Commande vocale activée');
+                    } catch (err) {
+                        console.error('Impossible de démarrer le micro :', err);
+                        isListening = false;
+                    }
+                }
+            });
+
+            // Démarrage du cycle de couleurs aléatoires au chargement de la page
+            window.addEventListener('load', startColorCycle);
+        })();
+    </script>
+</body>
+</html>
