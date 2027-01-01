@@ -38,6 +38,7 @@ import { DrawersController } from './ui/drawers';
 import { FilmstripDrawer } from './ui/filmstrip';
 import { THEME_LABELS, ThemeController } from './ui/themeController';
 import { ToastManager } from './ui/toast';
+import { VideoExportModal } from './ui/videoExportModal';
 import { LocalVoiceAdapter } from './voice/localSpeechAdapter';
 import { VoiceController } from './voice/voiceController';
 
@@ -62,6 +63,7 @@ const kioskExitBtn = requireElement<HTMLButtonElement>('kioskExitBtn');
 const filmstripDrawerEl = requireElement<HTMLElement>('filmstripDrawer');
 const filmstripInnerEl = requireElement<HTMLElement>('filmstripInner');
 const drawerBackdrop = requireElement<HTMLElement>('drawerBackdrop');
+const videoExportBackdrop = requireElement<HTMLElement>('videoExportBackdrop');
 
 const libraryBtn = requireElement<HTMLButtonElement>('libraryBtn');
 const tocBtn = requireElement<HTMLButtonElement>('tocBtn');
@@ -98,6 +100,7 @@ const toast = new ToastManager(toastEl);
 const urlPool = new ObjectUrlPool();
 const themeController = new ThemeController(document.body, DEFAULT_APP_SETTINGS.theme);
 const soundscape = new SoundscapeController();
+const videoExportModal = new VideoExportModal(videoExportBackdrop);
 
 // État applicatif
 let settings: AppSettings = { ...DEFAULT_APP_SETTINGS };
@@ -108,6 +111,7 @@ let kioskMode = false;
 let voiceTemplates: VoiceTemplate[] = [];
 let enrollingCommand: LocalVoiceCommandType | null = null;
 let recordingPageIndex: number | null = null;
+let isExportingVideo = false;
 let storageSessionOnly = false;
 const sessionBlobs = new Map<string, Blob>();
 const sessionThumbs = new Map<string, Blob>();
@@ -1066,6 +1070,11 @@ async function handleExportZip(): Promise<void> {
 
 async function handleExportVideo(): Promise<void> {
   if (!activeAlbum || activeAlbum.pages.length === 0) return;
+  if (isExportingVideo) {
+    toast.show('Un export vidéo WebM est déjà en cours.');
+    return;
+  }
+  isExportingVideo = true;
   try {
     toast.show('Génération vidéo WebM en cours…', 4000);
     const blob = await exportAlbumToVideo(activeAlbum, {
@@ -1073,12 +1082,15 @@ async function handleExportVideo(): Promise<void> {
       onProgress: (_pct, label) => setStatusBadge(label, 'bg-amber-400'),
     });
     const safeName = activeAlbum.title.replace(/[^a-zA-Z0-9_-]/g, '_') || 'album';
-    triggerDownload(blob, `${safeName}.webm`);
-    toast.show('Export vidéo WebM terminé.');
+    if (drawers.isOpen()) drawers.close();
+    videoExportModal.open(blob, `${safeName}.webm`);
+    toast.show('Export vidéo WebM prêt : aperçu ouvert.', 3500);
     renderApp(null);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Échec de l’export vidéo.';
     toast.show(msg, 4000);
+  } finally {
+    isExportingVideo = false;
   }
 }
 
@@ -1294,7 +1306,9 @@ window.addEventListener('keydown', (event) => {
     target?.isContentEditable === true;
 
   if (event.code === 'Escape') {
-    if (drawers.isOpen()) {
+    if (videoExportModal.isOpen()) {
+      videoExportModal.close();
+    } else if (drawers.isOpen()) {
       drawers.close();
     } else if (bookStage.resetZoom()) {
       // zoom réinitialisé
@@ -1354,6 +1368,7 @@ window.addEventListener('keyup', (event) => {
 });
 
 window.addEventListener('beforeunload', () => {
+  videoExportModal.destroy();
   bookStage.destroy();
   filmstrip.destroy();
   voiceController.destroy();
