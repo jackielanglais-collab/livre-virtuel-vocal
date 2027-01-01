@@ -112,6 +112,7 @@ export interface AppSettings {
   theme: ThemeId;
   layoutMode: LayoutMode;
   slideDurationMs: number;
+  pageTurnDurationMs: number;
   coverIsolated: boolean;
   pageTurnSound: boolean;
   ttsAutoRead: boolean;
@@ -127,6 +128,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'cinema-dark',
   layoutMode: 'single',
   slideDurationMs: 4000,
+  pageTurnDurationMs: 1000,
   coverIsolated: true,
   pageTurnSound: true,
   ttsAutoRead: false,

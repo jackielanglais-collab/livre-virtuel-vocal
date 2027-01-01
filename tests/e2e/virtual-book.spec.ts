@@ -108,9 +108,13 @@ test.describe('Livre Virtuel Vocal v2.0 (E2E)', () => {
     await expect(dialog.getByLabel('Ouvrir l’album Album Test')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // 6. Réglages vocaux hors-ligne
+    // 6. Réglages vocaux hors-ligne et durée de transition
     await page.locator('#settingsBtn').click();
     await expect(dialog.getByText('Voix locale hors-ligne (enrôlement)')).toBeVisible();
+    const turnSlider = dialog.getByLabel('Durée de la transition page tournée en millisecondes');
+    await expect(turnSlider).toBeVisible();
+    await turnSlider.fill('1500');
+    await expect(dialog.getByText('1,5 s')).toBeVisible();
     await page.keyboard.press('Escape');
 
     // 7. Mode Kiosque

@@ -453,38 +453,46 @@ body[data-theme='adaptive'] {
 
 .page-turn-leaf-next {
   transform-origin: left center;
-  animation: leafFlipSpreadNext 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: leafFlipSpreadNext var(--page-turn-duration, 1000ms) cubic-bezier(0.42, 0.04, 0.22, 1)
+    forwards;
 }
 
 .page-turn-leaf-prev {
   transform-origin: right center;
-  animation: leafFlipSpreadPrev 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: leafFlipSpreadPrev var(--page-turn-duration, 1000ms) cubic-bezier(0.42, 0.04, 0.22, 1)
+    forwards;
 }
 
 .page-turn-leaf-single-next {
   transform-origin: left center;
-  animation: leafFlipSingleNext 680ms cubic-bezier(0.38, 0.04, 0.22, 1) forwards;
+  animation: leafFlipSingleNext var(--page-turn-duration, 1000ms) cubic-bezier(0.38, 0.04, 0.22, 1)
+    forwards;
 }
 
 .page-turn-leaf-single-prev {
   transform-origin: left center;
-  animation: leafFlipSinglePrev 680ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  animation: leafFlipSinglePrev var(--page-turn-duration, 1000ms) cubic-bezier(0.22, 0.61, 0.36, 1)
+    forwards;
 }
 
 .page-turn-sheen-front-next {
-  animation: pageTurnSheenFrontNext 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnSheenFrontNext var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-sheen-back-next {
-  animation: pageTurnSheenBackNext 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnSheenBackNext var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-sheen-front-prev {
-  animation: pageTurnSheenFrontPrev 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnSheenFrontPrev var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-sheen-back-prev {
-  animation: pageTurnSheenBackPrev 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnSheenBackPrev var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-shadow-reveal-right {
@@ -494,7 +502,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.26) 28%,
     rgba(0, 0, 0, 0) 72%
   );
-  animation: pageTurnShadowFadeOut 680ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  animation: pageTurnShadowFadeOut var(--page-turn-duration, 1000ms) cubic-bezier(0.35, 0, 0.25, 1)
+    forwards;
 }
 
 .page-turn-shadow-reveal-left {
@@ -504,7 +513,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.26) 28%,
     rgba(0, 0, 0, 0) 72%
   );
-  animation: pageTurnShadowFadeOut 680ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  animation: pageTurnShadowFadeOut var(--page-turn-duration, 1000ms) cubic-bezier(0.35, 0, 0.25, 1)
+    forwards;
 }
 
 .page-turn-shadow-reveal-single {
@@ -514,7 +524,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.22) 32%,
     rgba(0, 0, 0, 0) 78%
   );
-  animation: pageTurnShadowFadeOut 680ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  animation: pageTurnShadowFadeOut var(--page-turn-duration, 1000ms) cubic-bezier(0.35, 0, 0.25, 1)
+    forwards;
 }
 
 .page-turn-shadow-landing-left {
@@ -524,7 +535,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.16) 45%,
     rgba(0, 0, 0, 0) 85%
   );
-  animation: pageTurnShadowPulseIn 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnShadowPulseIn var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-shadow-landing-right {
@@ -534,7 +546,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.16) 45%,
     rgba(0, 0, 0, 0) 85%
   );
-  animation: pageTurnShadowPulseIn 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnShadowPulseIn var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .page-turn-shadow-landing-single {
@@ -544,7 +557,8 @@ body[data-theme='adaptive'] {
     rgba(0, 0, 0, 0.16) 38%,
     rgba(0, 0, 0, 0) 82%
   );
-  animation: pageTurnShadowPulseIn 680ms cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
+  animation: pageTurnShadowPulseIn var(--page-turn-duration, 1000ms)
+    cubic-bezier(0.42, 0.04, 0.22, 1) forwards;
 }
 
 .control-btn:focus-visible {

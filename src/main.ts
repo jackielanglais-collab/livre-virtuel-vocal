@@ -513,6 +513,7 @@ function renderApp(turnDirection: 1 | -1 | null = null): void {
 function applySettingsPatch(patch: Partial<AppSettings>): void {
   settings = { ...settings, ...patch };
   themeController.setTheme(settings.theme);
+  bookStage.setPageTurnDuration(settings.pageTurnDurationMs);
   soundscape.setPageTurnEnabled(settings.pageTurnSound);
   soundscape.setMusicVolume(settings.bgMusicVolume);
   voiceController.setWakeWord(settings.wakeWordEnabled ? settings.wakeWord : undefined);
@@ -1106,6 +1107,7 @@ async function handleClearAllStorage(): Promise<void> {
   settings = { ...DEFAULT_APP_SETTINGS };
   storageSessionOnly = false;
   themeController.setTheme(settings.theme);
+  bookStage.setPageTurnDuration(settings.pageTurnDurationMs);
   drawers.close();
   renderApp(null);
   toast.show('Stockage local intégralement vidé.');
@@ -1383,6 +1385,7 @@ async function bootstrap(): Promise<void> {
   try {
     settings = await repository.getSettings();
     themeController.setTheme(settings.theme);
+    bookStage.setPageTurnDuration(settings.pageTurnDurationMs);
     soundscape.setPageTurnEnabled(settings.pageTurnSound);
     soundscape.setMusicVolume(settings.bgMusicVolume);
     voiceController.setWakeWord(settings.wakeWordEnabled ? settings.wakeWord : undefined);

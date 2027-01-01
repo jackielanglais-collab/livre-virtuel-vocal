@@ -739,6 +739,30 @@ export class DrawersController {
       this.callbacks.onUpdateSettings({ slideDurationMs: sec * 1000 });
     });
 
+    // Durée transition page tournée
+    const formatTurnDuration = (ms: number): string =>
+      ms <= 0 ? 'Instantanée' : `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+    const turnRange = el('input', {
+      className: 'w-full accent-amber-400 cursor-pointer',
+      ariaLabel: 'Durée de la transition page tournée en millisecondes',
+      attrs: {
+        type: 'range',
+        min: '0',
+        max: '2500',
+        step: '100',
+        value: String(settings.pageTurnDurationMs),
+      },
+    }) as HTMLInputElement;
+    const turnVal = el('span', {
+      className: 'font-mono text-xs text-amber-300',
+      text: formatTurnDuration(settings.pageTurnDurationMs),
+    });
+    turnRange.addEventListener('input', () => {
+      const ms = Number.parseInt(turnRange.value, 10);
+      turnVal.textContent = formatTurnDuration(ms);
+      this.callbacks.onUpdateSettings({ pageTurnDurationMs: ms });
+    });
+
     const makeToggle = (label: string, checked: boolean, onChange: (v: boolean) => void) => {
       const input = el('input', {
         className: 'accent-amber-400 w-4 h-4 cursor-pointer',
@@ -772,6 +796,13 @@ export class DrawersController {
             slideVal,
           ]),
           slideRange,
+        ]),
+        el('div', { className: 'space-y-1' }, [
+          el('div', { className: 'flex justify-between text-xs text-slate-300' }, [
+            el('span', { text: 'Durée transition page tournée' }),
+            turnVal,
+          ]),
+          turnRange,
         ]),
         makeToggle('Couverture seule en vue double page', settings.coverIsolated, (v) =>
           this.callbacks.onUpdateSettings({ coverIsolated: v }),

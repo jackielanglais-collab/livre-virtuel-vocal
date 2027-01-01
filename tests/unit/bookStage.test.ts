@@ -136,12 +136,77 @@ describe('BookStage (transition 3D page tournée)', () => {
     expect(container.querySelectorAll('article')).toHaveLength(1);
     expect(urlPool.has('blob-key-1')).toBe(true);
 
-    // Après la fin de la transition, l’overlay disparaît et l’URL sortante est révoquée
-    vi.advanceTimersByTime(750);
+    // Après la fin de la transition (1000 ms + marge 80 ms), l’overlay disparaît et l’URL sortante est révoquée
+    vi.advanceTimersByTime(1100);
     expect(container.querySelector('.page-turn-overlay')).toBeNull();
     expect(urlPool.has('blob-key-1')).toBe(false);
     expect(revokedUrls).toContain('blob:mock-p1.jpg');
 
+    stage.destroy();
+  });
+
+  it('respecte une durée personnalisée via setPageTurnDuration', async () => {
+    const album = createTestAlbum();
+    const { container, stage } = createStage(false);
+    stage.setPageTurnDuration(1800);
+
+    stage.update({
+      album,
+      currentIndex: 0,
+      layoutMode: 'single',
+      coverIsolated: true,
+      status: 'idle',
+      turnDirection: null,
+    });
+    await flushMicrotasks();
+
+    stage.update({
+      album,
+      currentIndex: 1,
+      layoutMode: 'single',
+      coverIsolated: true,
+      status: 'idle',
+      turnDirection: 1,
+    });
+
+    const overlay = container.querySelector('.page-turn-overlay') as HTMLElement | null;
+    expect(overlay).not.toBeNull();
+    expect(overlay?.style.getPropertyValue('--page-turn-duration')).toBe('1800ms');
+
+    vi.advanceTimersByTime(1500);
+    expect(container.querySelector('.page-turn-overlay')).not.toBeNull();
+
+    vi.advanceTimersByTime(400);
+    expect(container.querySelector('.page-turn-overlay')).toBeNull();
+
+    stage.destroy();
+  });
+
+  it('désactive la transition quand setPageTurnDuration vaut 0', async () => {
+    const album = createTestAlbum();
+    const { container, stage } = createStage(false);
+    stage.setPageTurnDuration(0);
+
+    stage.update({
+      album,
+      currentIndex: 0,
+      layoutMode: 'single',
+      coverIsolated: true,
+      status: 'idle',
+      turnDirection: null,
+    });
+    await flushMicrotasks();
+
+    stage.update({
+      album,
+      currentIndex: 1,
+      layoutMode: 'single',
+      coverIsolated: true,
+      status: 'idle',
+      turnDirection: 1,
+    });
+
+    expect(container.querySelector('.page-turn-overlay')).toBeNull();
     stage.destroy();
   });
 

@@ -1,6 +1,12 @@
 import { computeSpread } from '../book/pagination';
 import { ObjectUrlPool } from '../media/objectUrlPool';
-import type { Album, LayoutMode, Page, PlaybackStatus } from '../types';
+import {
+  DEFAULT_APP_SETTINGS,
+  type Album,
+  type LayoutMode,
+  type Page,
+  type PlaybackStatus,
+} from '../types';
 import { clamp, clearChildren, createSvgIcon, el, formatTime } from './dom';
 
 const ICONS = {
@@ -47,7 +53,9 @@ interface MountedVideoEntry {
   volumeSlider: HTMLInputElement;
 }
 
-const PAGE_TURN_CLEANUP_MS = 740;
+const MIN_PAGE_TURN_DURATION_MS = 0;
+const MAX_PAGE_TURN_DURATION_MS = 2500;
+const PAGE_TURN_CLEANUP_BUFFER_MS = 80;
 
 interface BoxRect {
   left: number;
@@ -75,6 +83,7 @@ export class BookStage {
   private isMuted = false;
   private volume = 0.9;
   private captionsVisible = true;
+  private pageTurnDurationMs = DEFAULT_APP_SETTINGS.pageTurnDurationMs;
   private lastSpreadKey = '';
   private renderToken = 0;
 
@@ -180,6 +189,13 @@ export class BookStage {
     this.captionsVisible = visible;
     this.lastSpreadKey = '';
     this.syncDisplay();
+  }
+
+  setPageTurnDuration(durationMs: number): void {
+    const safe = Number.isFinite(durationMs)
+      ? Math.round(durationMs)
+      : DEFAULT_APP_SETTINGS.pageTurnDurationMs;
+    this.pageTurnDurationMs = clamp(safe, MIN_PAGE_TURN_DURATION_MS, MAX_PAGE_TURN_DURATION_MS);
   }
 
   setMuted(muted: boolean): void {
@@ -394,7 +410,10 @@ export class BookStage {
     if (!album) return;
 
     const shouldAnimateTurn =
-      turnDirection !== null && this.hasRenderedSpread && !this.prefersReducedMotion();
+      turnDirection !== null &&
+      this.hasRenderedSpread &&
+      this.pageTurnDurationMs > 0 &&
+      !this.prefersReducedMotion();
 
     // Capturer la spread sortante avant tout démontage
     let oldSnapshots: HTMLElement[] = [];
@@ -630,6 +649,7 @@ export class BookStage {
       className: 'page-turn-overlay',
       attrs: { 'aria-hidden': 'true' },
     });
+    overlay.style.setProperty('--page-turn-duration', `${this.pageTurnDurationMs}ms`);
 
     const isDoubleToDouble = oldSnapshots.length === 2 && newArticles.length === 2;
     let leaf: HTMLElement;
@@ -772,7 +792,7 @@ export class BookStage {
       if (this.turnOverlay === overlay) {
         this.clearTurnOverlay(true);
       }
-    }, PAGE_TURN_CLEANUP_MS);
+    }, this.pageTurnDurationMs + PAGE_TURN_CLEANUP_BUFFER_MS);
   }
 
   private buildPageFrame(
@@ -1305,10 +1325,11 @@ export class BookStage {
 
     const firstPage = this.album.pages[spread.indices[0] ?? 0];
     const durationMs = firstPage?.slideDurationMs ?? this.album.defaultSlideDurationMs;
+    const effectiveDurationMs = Math.max(durationMs, this.pageTurnDurationMs + 300);
     this.slideTimeoutId = setTimeout(() => {
       this.slideTimeoutId = null;
       this.options.onAutoAdvance();
-    }, durationMs);
+    }, effectiveDurationMs);
   }
 
   private cancelSlideTimer(): void {
